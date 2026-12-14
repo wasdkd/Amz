@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>为什么两家竞争的奶茶店，总喜欢开在门对门？</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #141417;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stageWrap {
+    position: relative; width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas#mainCanvas {
+    display: block; max-width: 100vw; max-height: 100vh;
+    aspect-ratio: 9 / 16; background: #f3ede0;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+  }
+  #startOverlay {
+    position: fixed; inset: 0; z-index: 30;
+    background: radial-gradient(circle at center, rgba(24, 24, 27, 0.94), rgba(10, 10, 14, 0.98));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; color: #f3ede0; padding: 24px; text-align: center;
+  }
+  .play-ring {
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 3px solid #facc15; background: rgba(250, 204, 21, 0.14);
+    display: flex; align-items: center; justify-content: center; margin-bottom: 20px;
+  }
+  .play-tri {
+    width: 0; height: 0; margin-left: 6px;
+    border-top: 16px solid transparent; border-bottom: 16px solid transparent;
+    border-left: 26px solid #facc15;
+  }
+  .ov-title { font-size: 20px; font-weight: 900; margin-bottom: 8px; }
+  .ov-sub { font-size: 13px; color: #a1a1aa; }
+  #controls {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 20; width: min(440px, 92vw);
+    background: rgba(24, 24, 27, 0.9); border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 10px;
+    color: #f4f4f5; font-size: 12px;
+  }
+  #controls button {
+    background: rgba(255, 255, 255, 0.12); border: none; color: #f4f4f5;
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700;
+    cursor: pointer; flex-shrink: 0;
+  }
+  #controls input[type="range"] { flex: 1; accent-color: #facc15; cursor: pointer; }
+  #timeLabel { font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; color: #a1a1aa; }
+  body.hide-ui #startOverlay, body.hide-ui #controls { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="stageWrap">
+  <canvas id="mainCanvas" width="1080" height="1920"></canvas>
+</div>
+
+<div id="startOverlay">
+  <div class="play-ring"><div class="play-tri"></div></div>
+  <div class="ov-title">《为什么两家竞争的奶茶店，总喜欢开在门对门？》</div>
+  <div class="ov-sub">点击播放 · 9:16 报纸拼贴波普动效 + 商业律动拟音合成 (90s)</div>
+</div>
+
+<div id="controls">
+  <button id="playPauseBtn">播放</button>
+  <input id="seekSlider" type="range" min="0" max="90" step="0.05" value="0" />
+  <span id="timeLabel">00:00 / 01:30</span>
+  <button id="muteBtn">声音:开</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 1080;
+  const H = 1920;
+  const DURATION = 90.0;
+  const SANS = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const MONO = '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
+
+  const PAPER = '#f3ede0';
+  const INK = '#18181b';
+  const RED = '#e11d48';
+  const BLUE = '#0284c7';
+  const YELLOW = '#facc15';
+
+  const canvas = document.getElementById('mainCanvas');
+  const ctx = canvas.getContext('2d');
+  const startOverlay = document.getElementById('startOverlay');
+  const controlsEl = document.getElementById('controls');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const seekSlider = document.getElementById('seekSlider');
+  const timeLabel = document.getElementById('timeLabel');
+  const muteBtn = document.getElementById('muteBtn');
+
+  function createRNG(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => { const u = 1 - clamp(t, 0, 1); return 1 - u * u * u; };
+  const easeInOutCubic = t => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    const x = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+
+  function rRect(c, x, y, w, h, r) {
+    const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+  }
+
+  // 离屏预烘培 256x256 报纸纸张纤维 + 波普半调纹理
+  const paperGrainPattern = (() => {
+    const pCan = document.createElement('canvas');
+    pCan.width = 256;
+    pCan.height = 256;
+    const pc = pCan.getContext('2d');
+    const img = pc.createImageData(256, 256);
+    const rng = createRNG(20261211);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = Math.floor(rng() * 255);
+      img.data[i] = n;
+      img.data[i + 1] = Math.max(0, n - 4);
+      img.data[i + 2] = Math.max(0, n - 12);
+      img.data[i + 3] = 18;
+    }
+    pc.putImageData(img, 0, 0);
+    pc.fillStyle = 'rgba(24,24,27,0.035)';
+    for (let y = 8; y < 256; y += 16) {
+      for (let x = 8; x < 256; x += 16) {
+        pc.beginPath();
+        pc.arc(x, y, 1.5, 0, Math.PI * 2);
+        pc.fill();
+      }
+    }
+    return ctx.createPattern(pCan, 'repeat');
+  })();
+
+  const SCENES = [
+    { id: 1, start: 0.0, end: 3.8, dur: 3.8, trans: 'none',
+      tagPre: '两条街这么长，偏偏要', tagHi: '门对门', tagPost: '？' },
+    { id: 2, start: 3.8, end: 9.0, dur: 5.2, trans: 'wipeRed',
+      tagPre: '看起来是冤家路窄，其实是', tagHi: '精准布局', tagPost: '。' },
+    { id: 3, start: 9.0, end: 15.5, dur: 6.5, trans: 'zoomIn',
+      tagPre: '【', tagHi: '霍特林定律', tagPost: '】竞争者的宿命是越靠越近。' },
+    { id: 4, start: 15.5, end: 24.5, dur: 9.0, trans: 'pushLeft',
+      tagPre: '最优解：各守一边，', tagHi: '平分客流', tagPost: '。' },
+    { id: 5, start: 24.5, end: 33.5, dur: 9.0, trans: 'pushUp',
+      tagPre: '谁先往中心挪，谁就', tagHi: '多吃一块蛋糕', tagPost: '。' },
+    { id: 6, start: 33.5, end: 42.5, dur: 9.0, trans: 'wipeYellow',
+      tagPre: '【', tagHi: '纳什均衡', tagPost: '】互不相让，卡死在中心。' },
+    { id: 7, start: 42.5, end: 51.5, dur: 9.0, trans: 'zoomIn',
+      tagPre: '就像囚徒困境：', tagHi: '谁先撤退谁先出局', tagPost: '。' },
+    { id: 8, start: 51.5, end: 60.0, dur: 8.5, trans: 'flash',
+      tagPre: '【', tagHi: '聚集效应', tagPost: '】扎堆把整条街流量做大。' },
+    { id: 9, start: 60.0, end: 69.0, dur: 9.0, trans: 'pushLeft',
+      tagPre: '对手花钱测好的黄金口岸，直接', tagHi: '抄作业', tagPost: '。' },
+    { id: 10, start: 69.0, end: 76.5, dur: 7.5, trans: 'curtainDown',
+      tagPre: '老板内卷打价格战，', tagHi: '消费者直接捡漏', tagPost: '。' },
+    { id: 11, start: 76.5, end: 83.5, dur: 7.0, trans: 'wipeRed',
+      tagPre: '门对门不可怕，破局靠', tagHi: '差异化', tagPost: '。' },
+    { id: 12, start: 83.5, end: 90.0, dur: 6.5, trans: 'zoomOut',
+      tagPre: '商业世界没有巧合，全是', tagHi: '算到骨子里的博弈', tagPost: '。' }
+  ];
+
+  // ================== Skin-C 通用波普组件库 ==================
+  function drawNewspaperBase(c, isDark = false) {
+    c.fillStyle = isDark ? '#141417' : PAPER;
+    c.fillRect(0, 0, W, H);
+    c.strokeStyle = isDark ? 'rgba(243,237,224,0.06)' : 'rgba(24,24,27,0.06)';
+    c.lineWidth = 2;
+    for (let x = 72; x < W; x += 108) {
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
+    }
+    for (let y = 140; y < H; y += 108) {
+      c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    }
+  }
+
+  function drawMasthead(c, issueText, title, isDark = false) {
+    const fg = isDark ? PAPER : INK;
+    c.save();
+    c.fillStyle = fg;
+    c.font = `800 24px ${MONO}`;
+    c.textAlign = 'left';
+    c.fillText(issueText, 80, 198);
+    c.textAlign = 'right';
+    c.fillText('VOL.2026 // ECON', W - 80, 198);
+    c.fillRect(80, 214, W - 160, 6);
+    c.fillRect(80, 226, W - 160, 2);
+
+    c.font = `900 56px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText(title, W / 2, 294);
+    c.restore();
+  }
+
+  function drawHighlightSwipe(c, x, y, w, h, progress, color = YELLOW) {
+    const p = easeOutCubic(progress);
+    if (p <= 0) return;
+    c.save();
+    c.fillStyle = color;
+    c.fillRect(x, y, w * p, h);
+    c.restore();
+  }
+
+  function drawBobaCup(c, cx, cy, scale, color, label) {
+    c.save();
+    c.translate(cx, cy);
+    c.scale(scale, scale);
+
+    // 偏移硬投影
+    c.fillStyle = INK;
+    c.beginPath();
+    c.moveTo(-42 + 8, -50 + 10);
+    c.lineTo(42 + 8, -50 + 10);
+    c.lineTo(30 + 8, 56 + 10);
+    c.lineTo(-30 + 8, 56 + 10);
+    c.closePath();
+    c.fill();
+
+    // 粗吸管
+    c.fillStyle = YELLOW;
+    c.strokeStyle = INK;
+    c.lineWidth = 4;
+    c.save();
+    c.translate(10, -76);
+    c.rotate(0.18);
+    c.fillRect(-7, -26, 14, 52);
+    c.strokeRect(-7, -26, 14, 52);
+    c.restore();
+
+    // 杯身
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(-42, -50);
+    c.lineTo(42, -50);
+    c.lineTo(30, 56);
+    c.lineTo(-30, 56);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // 杯盖
+    c.fillStyle = PAPER;
+    rRect(c, -48, -62, 96, 16, 6);
+    c.fill();
+    c.stroke();
+
+    // 珍珠颗粒
+    c.fillStyle = INK;
+    [-16, 0, 16, -8, 10].forEach((px, idx) => {
+      c.beginPath();
+      c.arc(px, 38 - (idx > 2 ? 12 : 0), 5.5, 0, Math.PI * 2);
+      c.fill();
+    });
+
+    // 标签
+    if (label) {
+      c.fillStyle = PAPER;
+      rRect(c, -34, -22, 68, 30, 6);
+      c.fill();
+      c.fillStyle = INK;
+      c.font = `900 18px ${SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(label, 0, -6);
+    }
+    c.restore();
+  }
+
+  function drawPopStamp(c, cx, cy, label, angle, p, color = RED) {
+    if (p <= 0) return;
+    const sc = lerp(2.1, 1.0, easeOutBack(clamp(p, 0, 1)));
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(angle);
+    c.scale(sc, sc);
+    c.fillStyle = PAPER;
+    c.strokeStyle = color;
+    c.lineWidth = 10;
+    rRect(c, -210, -66, 420, 132, 14);
+    c.fill();
+    c.stroke();
+    c.fillStyle = color;
+    c.font = `900 54px ${SANS}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, 0, 2);
+    c.restore();
+  }
+
+  function drawBarcode(c, x, y, w, h) {
+    const rng = createRNG(777);
+    let cx = x;
+    c.fillStyle = INK;
+    while (cx < x + w) {
+      const bw = 3 + Math.floor(rng() * 8);
+      if (cx + bw <= x + w) c.fillRect(cx, y, bw, h);
+      cx += bw + 4 + Math.floor(rng() * 6);
+    }
+  }
+
+  // ================== 12 个具象分镜 ==================
+
+  // 镜1 (0.0 - 3.8s): 手机地图微交互特写——红杯刚落地，蓝杯直接砸在对门
+  function drawScene01(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'STREET MAP // LIVE', '奇怪的选址现象');
+
+    // 手机地图卡片（粗黑波普边框 + 硬投影）
+    const mx = 100, my = 360, mw = 880, mh = 1120;
+    c.fillStyle = INK;
+    rRect(c, mx + 16, my + 16, mw, mh, 36);
+    c.fill();
+    c.fillStyle = '#faf6ed';
+    rRect(c, mx, my, mw, mh, 36);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 6;
+    rRect(c, mx, my, mw, mh, 36);
+    c.stroke();
+
+    // 街道网格与中央马路
+    const zoom = lerp(0.88, 1.04, easeOutCubic(lt / 2.2));
+    c.save();
+    rRect(c, mx + 6, my + 6, mw - 12, mh - 12, 32);
+    c.clip();
+    c.translate(W / 2, my + mh / 2);
+    c.scale(zoom, zoom);
+
+    // 街区底块
+    c.fillStyle = '#e7dfd0';
+    c.fillRect(-520, -640, 420, 1280);
+    c.fillRect(100, -640, 420, 1280);
+
+    // 马路虚线
+    c.fillStyle = '#3f3f46';
+    c.fillRect(-100, -640, 200, 1280);
+    c.fillStyle = YELLOW;
+    for (let y = -580; y < 600; y += 90) {
+      c.fillRect(-6, y, 12, 48);
+    }
+
+    // 节拍1 (0.3s): 红杯落地左侧
+    const pRed = easeOutBack((lt - 0.25) / 0.45);
+    if (pRed > 0) {
+      drawBobaCup(c, -210, lerp(-160, 0, clamp(pRed, 0, 1)), 1.55, RED, '红杯');
+    }
+
+    // 节拍2 (1.5s): 蓝杯直接砸在对面右侧！
+    const pBlue = easeOutBack((lt - 1.45) / 0.4);
+    if (pBlue > 0) {
+      drawBobaCup(c, 210, lerp(-220, 0, clamp(pBlue, 0, 1)), 1.55, BLUE, '蓝杯');
+    }
+
+    // 节拍3 (2.1s): 测量虚线 + “距离3米”醒目标签
+    if (lt > 2.0) {
+      const lp = easeOutCubic((lt - 2.0) / 0.35);
+      c.strokeStyle = YELLOW;
+      c.lineWidth = 8;
+      c.beginPath();
+      c.moveTo(-120, 0);
+      c.lineTo(lerp(-120, 120, lp), 0);
+      c.stroke();
+
+      c.fillStyle = INK;
+      rRect(c, -110, -145, 220, 68, 14);
+      c.fill();
+      c.fillStyle = YELLOW;
+      c.font = `900 34px ${SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('门对门 3m!', 0, -110);
+    }
+    c.restore();
+  }
+
+  // 镜2 (3.8 - 9.0s): 左右强分屏——冷清街角 vs 门对门激战
+  function drawScene02(c, lt, dur) {
+    drawNewspaperBase(c, false);
+
+    // 左半屏（空荡街角）
+    c.save();
+    c.beginPath(); c.rect(0, 0, W / 2 - 4, H); c.clip();
+    c.fillStyle = '#e6dfd0';
+    c.fillRect(0, 0, W / 2, H);
+    c.fillStyle = '#71717a';
+    c.font = `900 44px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('冷清整条街', W * 0.25, 340);
+    c.font = `700 28px ${SANS}`;
+    c.fillText('空铺招租中...', W * 0.25, 405);
+
+    // 空店面图标
+    c.strokeStyle = '#71717a';
+    c.lineWidth = 6;
+    c.setLineDash([14, 12]);
+    rRect(c, 120, 560, 300, 320, 18);
+    c.stroke();
+    c.setLineDash([]);
+    c.fillText('无人问津', W * 0.25, 725);
+    c.restore();
+
+    // 右半屏（两家门对门挤爆）
+    c.save();
+    c.beginPath(); c.rect(W / 2 + 4, 0, W / 2, H); c.clip();
+    c.fillStyle = '#fdf8ee';
+    c.fillRect(W / 2, 0, W / 2, H);
+    drawHighlightSwipe(c, W / 2 + 40, 290, 460, 74, lt / 0.5, YELLOW);
+    c.fillStyle = INK;
+    c.font = `900 44px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('大眼瞪小眼', W * 0.75, 340);
+
+    drawBobaCup(c, W * 0.75 - 110, 680, 1.25, RED, '店A');
+    drawBobaCup(c, W * 0.75 + 110, 680, 1.25, BLUE, '店B');
+
+    // 行人圆点聚集动画
+    const rng = createRNG(202);
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + lt * 0.8;
+      const rad = 175 + rng() * 65;
+      c.fillStyle = i % 2 === 0 ? RED : BLUE;
+      c.beginPath();
+      c.arc(W * 0.75 + Math.cos(ang) * rad, 970 + Math.sin(ang) * 70, 12, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = INK;
+    c.font = `800 32px ${SANS}`;
+    c.fillText('客流全部挤在这', W * 0.75, 1110);
+    c.restore();
+
+    // 中央黑线 & 印章“不怕卷死？”
+    c.fillStyle = INK;
+    c.fillRect(W / 2 - 6, 0, 12, H);
+    if (lt > 2.1) {
+      drawPopStamp(c, W / 2, 1320, '不怕一起卷死？', -0.08, (lt - 2.1) / 0.35, RED);
+    }
+  }
+
+  // 镜3 (9.0 - 15.5s): 全屏反色黑底海报大字——霍特林定律
+  function drawScene03(c, lt, dur) {
+    drawNewspaperBase(c, true);
+    drawMasthead(c, 'BREAKING TRUTH', '经济学阳谋', true);
+
+    const p1 = easeOutBack(lt / 0.45);
+    c.save();
+    c.globalAlpha = clamp(p1, 0, 1);
+    c.fillStyle = PAPER;
+    c.font = `900 88px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('别傻了！', W / 2, lerp(520, 480, clamp(p1, 0, 1)));
+    c.font = `800 58px ${SANS}`;
+    c.fillText('老板们精明着呢', W / 2, 595);
+    c.restore();
+
+    // 荧光黄条横扫 + 巨字“霍特林定律”
+    if (lt > 1.8) {
+      const p2 = clamp((lt - 1.8) / 0.55, 0, 1);
+      drawHighlightSwipe(c, 100, 740, 880, 180, p2, YELLOW);
+      c.fillStyle = INK;
+      c.font = `900 124px ${SANS}`;
+      c.textAlign = 'center';
+      c.fillText('霍特林定律', W / 2, 870);
+    }
+
+    // 贴纸标签“1929 · HOTELLING'S LAW”
+    if (lt > 3.5) {
+      const p3 = easeOutBack((lt - 3.5) / 0.4);
+      c.save();
+      c.translate(W / 2, 1160);
+      c.rotate(-0.05);
+      c.scale(p3, p3);
+      c.fillStyle = RED;
+      rRect(c, -340, -64, 680, 128, 18);
+      c.fill();
+      c.fillStyle = PAPER;
+      c.font = `900 44px ${MONO}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText("1929 · HOTELLING'S LAW", 0, 2);
+      c.restore();
+    }
+
+    if (lt > 4.6) {
+      c.fillStyle = '#a1a1aa';
+      c.font = `700 36px ${SANS}`;
+      c.textAlign = 'center';
+      c.fillText('竞争的终点，往往就在彼此隔壁', W / 2, 1380);
+    }
+  }
+
+  // 镜4 (15.5 - 24.5s): 体积感实体插画——1000米沙滩尺子（250m vs 750m）
+  function drawBeachTrack(c, redPos, bluePos, splitPos, redShare, blueShare) {
+    // 尺子轨道 (x = 90..990, 对应 0m..1000m)
+    const x0 = 90, trackW = 900, ty = 920;
+    const toX = m => x0 + (m / 1000) * trackW;
+
+    // 沙滩底块 + 分割色带
+    c.fillStyle = INK;
+    rRect(c, x0 + 10, ty + 10, trackW, 64, 16);
+    c.fill();
+
+    const splitX = toX(splitPos);
+    c.save();
+    rRect(c, x0, ty, trackW, 64, 16);
+    c.clip();
+    c.fillStyle = '#fecdd3';
+    c.fillRect(x0, ty, splitX - x0, 64);
+    c.fillStyle = '#bae6fd';
+    c.fillRect(splitX, ty, x0 + trackW - splitX, 64);
+    c.restore();
+
+    c.strokeStyle = INK;
+    c.lineWidth = 5;
+    rRect(c, x0, ty, trackW, 64, 16);
+    c.stroke();
+
+    // 刻度线 0m, 250m, 500m, 750m, 1000m
+    [0, 250, 500, 750, 1000].forEach(m => {
+      const kx = toX(m);
+      c.fillStyle = INK;
+      c.fillRect(kx - 2, ty + 64, 4, 22);
+      c.font = `800 24px ${MONO}`;
+      c.textAlign = 'center';
+      c.fillText(`${m}m`, kx, ty + 114);
+    });
+
+    // 均布游客小点
+    for (let m = 40; m <= 960; m += 65) {
+      const px = toX(m);
+      c.fillStyle = m < splitPos ? RED : BLUE;
+      c.beginPath();
+      c.arc(px, ty + 32, 10, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // 两个摊位（红杯 / 蓝杯）
+    drawBobaCup(c, toX(redPos), ty - 115, 1.35, RED, `${Math.round(redPos)}m`);
+    drawBobaCup(c, toX(bluePos), ty - 115, 1.35, BLUE, `${Math.round(bluePos)}m`);
+
+    // 市场份额大条
+    const barY = 1170;
+    c.fillStyle = INK;
+    rRect(c, 110, barY, 860, 90, 18);
+    c.fill();
+    const rw = 844 * redShare;
+    c.fillStyle = RED;
+    rRect(c, 118, barY + 8, rw, 74, 12);
+    c.fill();
+    c.fillStyle = BLUE;
+    rRect(c, 122 + rw, barY + 8, 840 - rw, 74, 12);
+    c.fill();
+
+    c.fillStyle = '#ffffff';
+    c.font = `900 36px ${SANS}`;
+    c.textAlign = 'left';
+    c.fillText(`红店 ${Math.round(redShare * 100)}%`, 144, barY + 56);
+    c.textAlign = 'right';
+    c.fillText(`蓝店 ${Math.round(blueShare * 100)}%`, 940, barY + 56);
+  }
+
+  function drawScene04(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'MODEL // 1000M BEACH', '理想状态：平分天下');
+
+    const p1 = easeOutBack(lt / 0.7);
+    const rp = lerp(120, 250, clamp(p1, 0, 1));
+    const bp = lerp(880, 750, clamp(p1, 0, 1));
+    drawBeachTrack(c, rp, bp, 500, 0.5, 0.5);
+
+    if (lt > 3.2) {
+      drawHighlightSwipe(c, 190, 440, 700, 76, (lt - 3.2) / 0.5, YELLOW);
+      c.fillStyle = INK;
+      c.font = `900 44px ${SANS}`;
+      c.textAlign = 'center';
+      c.fillText('一人半条街，顾客走路最短！', W / 2, 494);
+    }
+
+    if (lt > 6.0) {
+      drawPopStamp(c, W / 2, 1410, '帕累托最优 ✓', 0.04, (lt - 6.0) / 0.4, '#059669');
+    }
+  }
+
+  // 镜5 (24.5 - 33.5s): 倾斜手账推演——红店老板偷挪到 500m，客流暴涨！
+  function drawScene05(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'STEP 01 // GREED MOVE', '红店先动歪心思');
+
+    const moveP = easeInOutCubic(clamp((lt - 1.6) / 2.6, 0, 1));
+    const redPos = lerp(250, 480, moveP);
+    const splitPos = (redPos + 750) / 2; // 500 -> 615
+    const redShare = splitPos / 1000;
+    drawBeachTrack(c, redPos, 750, splitPos, redShare, 1 - redShare);
+
+    // 顶部对话框 + 暴涨指标卡片
+    c.save();
+    c.translate(W / 2, 495);
+    c.rotate(-0.02);
+    c.fillStyle = INK;
+    rRect(c, -380 + 10, -70 + 10, 760, 140, 24);
+    c.fill();
+    c.fillStyle = YELLOW;
+    rRect(c, -380, -70, 760, 140, 24);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 5;
+    rRect(c, -380, -70, 760, 140, 24);
+    c.stroke();
+
+    c.fillStyle = INK;
+    c.font = `900 42px ${SANS}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(lt < 4.5 ? '红老板：“往中线挪一挪？”' : '左手全包，右手再抢一半！', 0, 0);
+    c.restore();
+
+    // 暴涨 KPI
+    if (lt > 4.5) {
+      const kp = easeOutBack((lt - 4.5) / 0.45);
+      c.save();
+      c.translate(W / 2, 1400);
+      c.scale(kp, kp);
+      c.fillStyle = RED;
+      rRect(c, -260, -68, 520, 136, 20);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.font = `900 56px ${SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('红店客流 62% ↑', 0, 2);
+      c.restore();
+    }
+  }
+
+  // 镜6 (33.5 - 42.5s): 体积感实体插画——蓝店反击并死锁于 500m 纳什均衡
+  function drawScene06(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'STEP 02 // NASH LOCK', '两家在中心卡死');
+
+    const moveP = easeInOutCubic(clamp((lt - 1.5) / 2.5, 0, 1));
+    const bluePos = lerp(750, 540, moveP);
+    const redPos = lerp(480, 460, moveP);
+    const splitPos = (redPos + bluePos) / 2;
+    drawBeachTrack(c, redPos, bluePos, splitPos, 0.5, 0.5);
+
+    // 碰撞火花
+    if (lt > 3.8 && lt < 5.2) {
+      const sp = (lt - 3.8) / 1.4;
+      c.strokeStyle = YELLOW;
+      c.lineWidth = 8;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(W / 2 + Math.cos(a) * 40, 780 + Math.sin(a) * 40);
+        c.lineTo(W / 2 + Math.cos(a) * (40 + sp * 110), 780 + Math.sin(a) * (40 + sp * 110));
+        c.stroke();
+      }
+    }
+
+    // 中心重铁锁砸下（t = 5.5s）
+    if (lt >= 5.2) {
+      const lp = easeOutBack((lt - 5.2) / 0.45);
+      const ly = lerp(340, 500, clamp(lp, 0, 1));
+      c.save();
+      c.translate(W / 2, ly);
+      // 锁环
+      c.strokeStyle = INK;
+      c.lineWidth = 18;
+      c.beginPath();
+      c.arc(0, -45, 52, Math.PI, 0);
+      c.stroke();
+      // 锁身
+      c.fillStyle = YELLOW;
+      rRect(c, -84, -45, 168, 126, 20);
+      c.fill();
+      c.lineWidth = 6;
+      rRect(c, -84, -45, 168, 126, 20);
+      c.stroke();
+      c.fillStyle = INK;
+      c.font = `900 32px ${SANS}`;
+      c.textAlign = 'center';
+      c.fillText('纳什均衡', 0, 26);
+      c.restore();
+
+      drawPopStamp(c, W / 2, 1410, '500m 门对门锁死', -0.04, (lt - 5.6) / 0.4, INK);
+    }
+  }
+
+  // 镜7 (42.5 - 51.5s): 倾斜报纸剪报堆叠——为什么不敢退回两边
+  function drawScene07(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'PRISONER DILEMMA', '谁先退，谁先死');
+
+    const clippings = [
+      { t: 0.3, y: 540, rot: -0.04, tag: '假设①', title: '红店退回 250m？', desc: '中心客流瞬间全归蓝店', badge: 'LOSS -30%', bg: '#fffaf0', bd: RED },
+      { t: 2.7, y: 880, rot: 0.035, tag: '现实②', title: '两家都累得要死', desc: '全城顾客还得走更远', badge: 'NO GAIN', bg: '#ffffff', bd: INK },
+      { t: 5.2, y: 1220, rot: -0.025, tag: '死局③', title: '留在原地 = 最稳妥', desc: '不敢动，也不敢让一步', badge: 'LOCKED', bg: YELLOW, bd: INK }
+    ];
+
+    clippings.forEach((cl, idx) => {
+      const p = easeOutBack((lt - cl.t) / 0.5);
+      if (p <= 0) return;
+      const sx = lerp(idx % 2 === 0 ? -420 : 420, 0, clamp(p, 0, 1));
+      c.save();
+      c.translate(W / 2 + sx, cl.y);
+      c.rotate(cl.rot);
+      c.globalAlpha = clamp(p, 0, 1);
+
+      c.fillStyle = INK;
+      rRect(c, -410 + 12, -120 + 14, 820, 240, 20);
+      c.fill();
+
+      c.fillStyle = cl.bg;
+      rRect(c, -410, -120, 820, 240, 20);
+      c.fill();
+      c.strokeStyle = cl.bd;
+      c.lineWidth = 6;
+      rRect(c, -410, -120, 820, 240, 20);
+      c.stroke();
+
+      c.fillStyle = cl.bd;
+      rRect(c, -370, -86, 130, 44, 10);
+      c.fill();
+      c.fillStyle = PAPER;
+      c.font = `900 24px ${SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(cl.tag, -305, -63);
+
+      c.fillStyle = INK;
+      c.font = `900 48px ${SANS}`;
+      c.textAlign = 'left';
+      c.fillText(cl.title, -370, 6);
+      c.fillStyle = '#52525b';
+      c.font = `700 32px ${SANS}`;
+      c.fillText(cl.desc, -370, 68);
+
+      // 右侧条形码与标签
+      drawBarcode(c, 220, -78, 150, 56);
+      c.fillStyle = RED;
+      c.font = `900 26px ${MONO}`;
+      c.textAlign = 'right';
+      c.fillText(cl.badge, 370, 64);
+      c.restore();
+    });
+  }
+
+  // 镜8 (51.5 - 60.0s): 微交互热力图特写——商圈聚集效应
+  function drawScene08(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'CLUSTERING EFFECT', '扎堆反而把盘子做大');
+
+    // 热力雷达区域
+    const rx = 540, ry = 690;
+    c.fillStyle = INK;
+    rRect(c, 110 + 12, 370 + 12, 860, 620, 30);
+    c.fill();
+    c.fillStyle = '#18181b';
+    rRect(c, 110, 370, 860, 620, 30);
+    c.fill();
+
+    // 脉冲热力波纹
+    for (let k = 0; k < 3; k++) {
+      const wave = ((lt * 0.7 + k / 3) % 1);
+      c.strokeStyle = `rgba(225, 29, 72, ${(1 - wave) * 0.8})`;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(rx, ry, 70 + wave * 240, 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    const heatG = c.createRadialGradient(rx, ry, 20, rx, ry, 260);
+    heatG.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+    heatG.addColorStop(0.5, 'rgba(225, 29, 72, 0.45)');
+    heatG.addColorStop(1, 'rgba(24, 24, 27, 0)');
+    c.fillStyle = heatG;
+    c.beginPath(); c.arc(rx, ry, 260, 0, Math.PI * 2); c.fill();
+
+    drawBobaCup(c, rx - 95, ry, 1.15, RED, 'KFC?');
+    drawBobaCup(c, rx + 95, ry, 1.15, BLUE, 'M记?');
+
+    c.fillStyle = YELLOW;
+    c.font = `900 34px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('黄金奶茶一条街 · 流量暴涨', rx, 445);
+
+    // 底部对比柱状图（单打独斗 1.0x vs 扎堆聚集 2.6x）
+    const pBar = easeOutCubic((lt - 2.6) / 0.8);
+    c.fillStyle = INK;
+    c.font = `800 32px ${SANS}`;
+    c.textAlign = 'left';
+    c.fillText('孤零零单店流量', 130, 1110);
+    c.fillStyle = '#a1a1aa';
+    rRect(c, 130, 1140, 310 * pBar, 66, 14);
+    c.fill();
+    c.fillStyle = INK;
+    c.fillText('1.0x', 150 + 310 * pBar, 1184);
+
+    c.fillText('门对门商圈聚集流量', 130, 1280);
+    c.fillStyle = RED;
+    rRect(c, 130, 1310, 740 * pBar, 76, 14);
+    c.fill();
+    c.fillStyle = PAPER;
+    c.font = `900 38px ${SANS}`;
+    c.fillText('2.6x 人气翻倍！', 160, 1360);
+  }
+
+  // 镜9 (60.0 - 69.0s): 上下对比分屏——大哥花50万选址 vs 小弟0元抄作业
+  function drawScene09(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    const midY = 920;
+
+    // 上半区：大哥花重金调研
+    c.save();
+    c.beginPath(); c.rect(0, 0, W, midY); c.clip();
+    drawMasthead(c, 'FREE RIDING // 选址内幕', '新品牌直接抄作业');
+
+    c.fillStyle = '#e7dfd0';
+    rRect(c, 100, 360, 880, 490, 28);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 5;
+    rRect(c, 100, 360, 880, 490, 28);
+    c.stroke();
+
+    drawBobaCup(c, 260, 620, 1.45, RED, '先驱店');
+    c.fillStyle = INK;
+    c.font = `900 44px ${SANS}`;
+    c.textAlign = 'left';
+    c.fillText('大数据调研 + 踩点', 410, 520);
+    const cost = Math.round(lerp(0, 500000, easeOutCubic(clamp(lt / 2.8, 0, 1))));
+    c.fillStyle = RED;
+    c.font = `900 72px ${MONO}`;
+    c.fillText(`-¥${cost.toLocaleString()}`, 410, 645);
+    c.fillStyle = '#52525b';
+    c.font = `700 30px ${SANS}`;
+    c.fillText('替整条街交了高昂学费', 410, 730);
+    c.restore();
+
+    // 下半区：对手 0 元贴脸白嫖
+    c.save();
+    c.beginPath(); c.rect(0, midY, W, H - midY); c.clip();
+    const slide = easeOutBack((lt - 2.6) / 0.55);
+    c.fillStyle = '#18181b';
+    c.fillRect(0, midY, W, H - midY);
+
+    c.translate(0, lerp(180, 0, clamp(slide, 0, 1)));
+    c.fillStyle = YELLOW;
+    rRect(c, 100, midY + 75, 880, 500, 28);
+    c.fill();
+
+    drawBobaCup(c, 260, midY + 330, 1.45, BLUE, '跟风店');
+    c.fillStyle = INK;
+    c.font = `900 46px ${SANS}`;
+    c.textAlign = 'left';
+    c.fillText('直接开在对面！', 410, midY + 215);
+    c.fillStyle = RED;
+    c.font = `900 84px ${MONO}`;
+    c.fillText('调研费 ¥0', 410, midY + 335);
+    c.fillStyle = INK;
+    c.font = `800 32px ${SANS}`;
+    c.fillText('现成客流 + 顺手蹭热度', 410, midY + 435);
+    c.restore();
+
+    c.fillStyle = RED;
+    c.fillRect(0, midY - 5, W, 10);
+  }
+
+  // 镜10 (69.0 - 76.5s): 体积感实体插画——价格战多米诺骨牌，消费者捡漏
+  function drawScene10(c, lt, dur) {
+    drawNewspaperBase(c, false);
+    drawMasthead(c, 'PRICE WAR // 价格内卷', '爽到的其实是消费者');
+
+    // 4张连锁倒下的促销多米诺骨牌
+    const doms = [
+      { t: 0.6, x: 210, label: '买一送一', col: RED },
+      { t: 1.5, x: 420, label: '第二杯半价', col: BLUE },
+      { t: 2.4, x: 630, label: '满减立减', col: RED },
+      { t: 3.3, x: 840, label: '9.9元甩卖', col: YELLOW }
+    ];
+
+    doms.forEach(d => {
+      const fall = easeOutBack((lt - d.t) / 0.5);
+      const ang = clamp(fall, 0, 1) * 0.42;
+      c.save();
+      c.translate(d.x, 820);
+      c.rotate(ang);
+      c.fillStyle = INK;
+      rRect(c, -64 + 10, -240 + 10, 128, 250, 16);
+      c.fill();
+      c.fillStyle = d.col;
+      rRect(c, -64, -240, 128, 250, 16);
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = 5;
+      rRect(c, -64, -240, 128, 250, 16);
+      c.stroke();
+
+      c.fillStyle = d.col === YELLOW ? INK : PAPER;
+      c.font = `900 32px ${SANS}`;
+      c.textAlign = 'center';
+      // 竖排文字
+      for (let i = 0; i < d.label.length; i++) {
+        c.fillText(d.label[i], 0, -188 + i * 44);
+      }
+      c.restore();
+    });
+
+    // 底部大价格牌暴跌 ¥18 -> ¥9.9
+    const priceP = easeOutCubic(clamp((lt - 3.0) / 1.8, 0, 1));
+    const priceVal = lerp(18.0, 9.9, priceP).toFixed(1);
+    c.fillStyle = INK;
+    rRect(c, 160, 1010, 760, 360, 30);
+    c.fill();
+    c.fillStyle = PAPER;
+    rRect(c, 146, 996, 760, 360, 30);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 6;
+    rRect(c, 146, 996, 760, 360, 30);
+    c.stroke();
+
+    c.fillStyle = '#71717a';
+    c.font = `700 34px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('同质化内卷后的奶茶均价', 526, 1075);
+
+    c.fillStyle = RED;
+    c.font = `900 132px ${MONO}`;
+    c.fillText(`¥${priceVal}`, 526, 1215);
+
+    if (lt > 4.6) {
+      drawPopStamp(c, 740, 1340, '真香捡漏 ✓', -0.1, (lt - 4.6) / 0.35, '#059669');
+    }
+  }
+
+  // 镜11 (76.5 - 83.5s): 全屏反色黑底海报——差异化破局
+  function drawScene11(c, lt, dur) {
+    drawNewspaperBase(c, true);
+    drawMasthead(c, 'SOLUTION // BREAKTHROUGH', '门对门的破局之道', true);
+
+    c.fillStyle = PAPER;
+    c.font = `900 68px ${SANS}`;
+    c.textAlign = 'center';
+    c.fillText('开在对面不可怕', W / 2, 460);
+
+    // 红杯与蓝杯分别贴上差异化黄金标签
+    const pCup = easeOutBack((lt - 0.8) / 0.6);
+    if (pCup > 0) {
+      drawBobaCup(c, 310, 820, 1.75 * clamp(pCup, 0, 1), RED, '鲜果茶');
+      drawBobaCup(c, 770, 820, 1.75 * clamp(pCup, 0, 1), BLUE, '轻乳茶');
+    }
+
+    // 中间出现隔离盾/差异符号 “≠”
+    if (lt > 2.0) {
+      const pNeq = easeOutBack((lt - 2.0) / 0.4);
+      c.save();
+      c.translate(W / 2, 820);
+      c.scale(pNeq, pNeq);
+      c.fillStyle = YELLOW;
+      c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.fill();
+      c.fillStyle = INK;
+      c.font = `900 72px ${SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('≠', 0, 4);
+      c.restore();
+    }
+
+    if (lt > 3.2) {
+      drawHighlightSwipe(c, 120, 1140, 840, 160, (lt - 3.2) / 0.5, YELLOW);
+      c.fillStyle = INK;
+      c.font = `900 88px ${SANS}`;
+      c.textAlign = 'center';
+      c.fillText('产品做出差异化', W / 2, 1250);
+    }
+
+    if (lt > 4.8) {
+      c.fillStyle = '#4ade80';
+      c.font = `800 40px ${SANS}`;
+      c.fillText('一墙之隔 · 照样各自赚翻', W / 2, 1410);
+    }
+  }
+
+  // 镜12 (83.5 - 90.0s): 报纸头版拼贴定格收尾
+  function drawScene12(c, lt, dur) {
+    drawNewspaperBase(c, false);
+
+    // 整张缩小呈现经典日报头版
+    const scale = lerp(1.06, 0.92, easeOutCubic(lt / 2.2));
+    c.save();
+    c.translate(W / 2, 840);
+    c.scale(scale, scale);
+    c.translate(-W / 2, -840);
+
+    c.fillStyle = INK;
+    rRect(c, 84 + 16, 150 + 16, W - 168, 1340, 16);
+    c.fill();
+    c.fillStyle = '#faf6ed';
+    rRect(c, 84, 150, W - 168, 1340, 16);
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 8;
+    rRect(c, 84, 150, W - 168, 1340, 16);
+    c.stroke();
+
+    c.fillStyle = INK;
+    c.fillRect(120, 210, W - 240, 10);
+    c.font = `900 72px ${MONO}`;
+    c.textAlign = 'center';
+    c.fillText('DAILY ECONOMICS', W / 2, 302);
+    c.fillRect(120, 336, W - 240, 4);
+
+    drawBobaCup(c, 390, 620, 1.55, RED, '店A');
+    drawBobaCup(c, 690, 620, 1.55, BLUE, '店B');
+
+    drawHighlightSwipe(c, 160, 880, 760, 96, (lt - 0.8) / 0.6, YELLOW);
+    c.fillStyle = INK;
+    c.font = `900 58px ${SANS}`;
+    c.fillText('门对门，是商业暗战', W / 2, 950);
+    c.font = `800 42px ${SANS}`;
+    c.fillText('霍特林定律 × 纳什均衡 × 差异化', W / 2, 1065);
+
+    drawBarcode(c, 160, 1320, 320, 70);
+    c.restore();
+
+    // 4.0s (即全局 87.5s) 盖下终极朱红印章
+    if (lt >= 3.8) {
+      drawPopStamp(c, 710, 1280, '商业真相 ✓', -0.12, (lt - 3.8) / 0.3, RED);
+    }
+  }
+
+  const DRAWERS = [
+    drawScene01, drawScene02, drawScene03, drawScene04,
+    drawScene05, drawScene06, drawScene07, drawScene08,
+    drawScene09, drawScene10, drawScene11, drawScene12
+  ];
+
+  // 底部高对比安全区 Tagline 字幕（位于 y=1675）
+  function drawTagline(c, sc, lt) {
+    const enter = easeOutBack((lt - 0.65) / 0.35);
+    if (enter <= 0) return;
+    const exit = sc.dur - lt < 0.3 ? clamp((sc.dur - lt) / 0.3, 0, 1) : 1;
+    const alpha = clamp(enter, 0, 1) * exit;
+    const y = lerp(1720, 1675, clamp(enter, 0, 1));
+
+    c.save();
+    c.globalAlpha = alpha;
+    c.font = `800 35px ${SANS}`;
+    const wPre = c.measureText(sc.tagPre).width;
+    const wHi = c.measureText(sc.tagHi).width;
+    const wPost = c.measureText(sc.tagPost).width;
+    const totalW = wPre + wHi + wPost;
+    const padX = 38;
+    const boxW = Math.min(W - 84, totalW + padX * 2);
+    const boxX = (W - boxW) / 2;
+
+    c.fillStyle = 'rgba(24, 24, 27, 0.92)';
+    rRect(c, boxX, y - 40, boxW, 80, 40);
+    c.fill();
+    c.strokeStyle = YELLOW;
+    c.lineWidth = 3;
+    rRect(c, boxX, y - 40, boxW, 80, 40);
+    c.stroke();
+
+    const scale = totalW > boxW - padX * 1.4 ? (boxW - padX * 1.4) / totalW : 1;
+    c.translate(W / 2, y);
+    c.scale(scale, scale);
+
+    let cx = -totalW / 2;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+
+    c.fillStyle = '#f4f4f5';
+    c.fillText(sc.tagPre, cx, 1);
+    cx += wPre;
+
+    c.fillStyle = YELLOW;
+    c.fillText(sc.tagHi, cx, 1);
+    cx += wHi;
+
+    c.fillStyle = '#f4f4f5';
+    c.fillText(sc.tagPost, cx, 1);
+    c.restore();
+  }
+
+  function renderFrame(tRaw) {
+    const t = clamp(tRaw, 0, DURATION);
+    let idx = SCENES.length - 1;
+    for (let i = 0; i < SCENES.length; i++) {
+      if (t < SCENES[i].end || i === SCENES.length - 1) { idx = i; break; }
+    }
+    const sc = SCENES[idx];
+    const lt = clamp(t - sc.start, 0, sc.dur);
+    const transDur = 0.36;
+
+    ctx.save();
+    if (idx > 0 && lt < transDur) {
+      const p = easeInOutCubic(lt / transDur);
+      const prev = SCENES[idx - 1];
+      const prevDraw = DRAWERS[idx - 1];
+      const currDraw = DRAWERS[idx];
+
+      if (sc.trans === 'pushLeft') {
+        ctx.save(); ctx.translate(-p * W, 0); prevDraw(ctx, prev.dur, prev.dur); ctx.restore();
+        ctx.save(); ctx.translate((1 - p) * W, 0); currDraw(ctx, lt, sc.dur); ctx.restore();
+      } else if (sc.trans === 'pushUp') {
+        ctx.save(); ctx.translate(0, -p * H); prevDraw(ctx, prev.dur, prev.dur); ctx.restore();
+        ctx.save(); ctx.translate(0, (1 - p) * H); currDraw(ctx, lt, sc.dur); ctx.restore();
+      } else if (sc.trans === 'wipeRed' || sc.trans === 'wipeYellow') {
+        prevDraw(ctx, prev.dur, prev.dur);
+        const edge = lerp(-240, W + 240, p);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(edge, 0); ctx.lineTo(edge - 240, H); ctx.lineTo(0, H);
+        ctx.closePath(); ctx.clip();
+        currDraw(ctx, lt, sc.dur);
+        ctx.restore();
+        ctx.fillStyle = sc.trans === 'wipeRed' ? RED : YELLOW;
+        ctx.beginPath();
+        ctx.moveTo(edge - 18, 0); ctx.lineTo(edge + 18, 0);
+        ctx.lineTo(edge - 222, H); ctx.lineTo(edge - 258, H);
+        ctx.closePath(); ctx.fill();
+      } else if (sc.trans === 'zoomIn' || sc.trans === 'zoomOut') {
+        const s = sc.trans === 'zoomIn' ? lerp(1.22, 1.0, p) : lerp(0.86, 1.0, p);
+        prevDraw(ctx, prev.dur, prev.dur);
+        ctx.save();
+        ctx.globalAlpha = p;
+        ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
+        currDraw(ctx, lt, sc.dur);
+        ctx.restore();
+      } else if (sc.trans === 'curtainDown') {
+        prevDraw(ctx, prev.dur, prev.dur);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H * p); ctx.clip();
+        currDraw(ctx, lt, sc.dur); ctx.restore();
+      } else if (sc.trans === 'flash') {
+        if (p < 0.45) prevDraw(ctx, prev.dur, prev.dur); else currDraw(ctx, lt, sc.dur);
+        const fa = p < 0.45 ? p / 0.45 : (1 - p) / 0.55;
+        ctx.fillStyle = `rgba(255,255,255,${clamp(fa * 0.9, 0, 1)})`;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        currDraw(ctx, lt, sc.dur);
+      }
+    } else {
+      DRAWERS[idx](ctx, lt, sc.dur);
+    }
+
+    drawTagline(ctx, sc, lt);
+
+    // 顶部报刊进度条
+    ctx.fillStyle = 'rgba(24,24,27,0.18)';
+    ctx.fillRect(72, 68, W - 144, 6);
+    ctx.fillStyle = RED;
+    ctx.fillRect(72, 68, (W - 144) * (t / DURATION), 6);
+
+    // 离线报纸纹理叠加
+    ctx.fillStyle = paperGrainPattern;
+    ctx.fillRect(0, 0, W, H);
+
+    if (t > DURATION - 1.0) {
+      const fOut = clamp((t - (DURATION - 1.0)) / 1.0, 0, 1);
+      ctx.fillStyle = `rgba(20, 20, 23, ${fOut})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // ================== Skin-C 干脆鼓点与商业拟音 PCM 合成 ==================
+  function generateTrackPCM(sr = 44100) {
+    const n = Math.floor(DURATION * sr);
+    const L = new Float32Array(n);
+    const R = new Float32Array(n);
+    const rng = createRNG(20261211);
+
+    function addMono(idx, v, pan = 0) {
+      if (idx < 0 || idx >= n) return;
+      L[idx] += v * Math.cos((pan + 1) * Math.PI * 0.25);
+      R[idx] += v * Math.sin((pan + 1) * Math.PI * 0.25);
+    }
+
+    // 1. 轻快商业解密律动 (116 BPM: Kick + Crisp Snare + Pluck Bass)
+    const beat = 60 / 116;
+    const bassNotes = [110.0, 110.0, 130.81, 146.83, 98.0, 98.0, 130.81, 164.81];
+    const totalBeats = Math.floor(DURATION / beat);
+
+    for (let b = 0; b < totalBeats; b++) {
+      const t0 = b * beat;
+      const s0 = Math.floor(t0 * sr);
+
+      // Kick（偶数拍或每拍）
+      if (b % 2 === 0) {
+        let ph = 0;
+        const kLen = Math.floor(0.18 * sr);
+        for (let j = 0; j < kLen; j++) {
+          const lt = j / sr;
+          const f = 45 + 115 * Math.exp(-lt * 26);
+          ph += 2 * Math.PI * f / sr;
+          addMono(s0 + j, Math.sin(ph) * Math.exp(-lt * 16) * 0.22, 0);
+        }
+      } else {
+        // 干脆军鼓/响指 Rimshot
+        const snLen = Math.floor(0.08 * sr);
+        for (let j = 0; j < snLen; j++) {
+          const lt = j / sr;
+          const v = ((rng() * 2 - 1) * 0.6 + Math.sin(2 * Math.PI * 195 * lt) * 0.4) * Math.exp(-lt * 48) * 0.14;
+          addMono(s0 + j, v, 0.12);
+        }
+      }
+
+      // 拨弦贝斯
+      const bf = bassNotes[b % bassNotes.length];
+      const bLen = Math.floor(0.28 * sr);
+      for (let j = 0; j < bLen; j++) {
+        const lt = j / sr;
+        const v = (Math.sin(2 * Math.PI * bf * lt) * 0.7 + Math.sin(2 * Math.PI * bf * 2 * lt) * 0.2 * Math.exp(-lt * 12)) * Math.exp(-lt * 8) * 0.16;
+        addMono(s0 + j, v, -0.08);
+      }
+
+      // 十六分音符打字机 Hi-hat
+      for (let sub = 0; sub < 2; sub++) {
+        const hs = s0 + Math.floor(sub * beat * 0.5 * sr);
+        const hLen = Math.floor(0.03 * sr);
+        for (let j = 0; j < hLen; j++) {
+          const lt = j / sr;
+          addMono(hs + j, (rng() * 2 - 1) * Math.exp(-lt * 120) * 0.045, sub === 0 ? -0.25 : 0.25);
+        }
+      }
+    }
+
+    // 2. 画面严格对齐 Foley 拟音
+    function addPop(tAt, f = 780, pan = 0) {
+      const s0 = Math.floor(tAt * sr);
+      const len = Math.floor(0.08 * sr);
+      for (let j = 0; j < len; j++) {
+        const lt = j / sr;
+        addMono(s0 + j, Math.sin(2 * Math.PI * (f + lt * 1200) * lt) * Math.exp(-lt * 45) * 0.26, pan);
+      }
+    }
+    function addStamp(tAt) {
+      const s0 = Math.floor(tAt * sr);
+      const len = Math.floor(0.45 * sr);
+      let ph = 0;
+      for (let j = 0; j < len; j++) {
+        const lt = j / sr;
+        ph += 2 * Math.PI * (38 + 130 * Math.exp(-lt * 16)) / sr;
+        addMono(s0 + j, (Math.sin(ph) * 0.8 + (rng() - 0.5) * 0.3 * Math.exp(-lt * 20)) * Math.exp(-lt * 7) * 0.48, 0);
+      }
+    }
+    function addBell(tAt, f = 1568, pan = 0.2) {
+      const s0 = Math.floor(tAt * sr);
+      const len = Math.floor(0.32 * sr);
+      for (let j = 0; j < len; j++) {
+        const lt = j / sr;
+        const v = (Math.sin(2 * Math.PI * f * lt) + 0.5 * Math.sin(2 * Math.PI * f * 1.5 * lt)) * Math.exp(-lt * 11) * 0.22;
+        addMono(s0 + j, v, pan);
+      }
+    }
+
+    // 分镜拟音打点
+    addPop(0.3, 720, -0.35);
+    addPop(1.5, 920, 0.35);
+    addStamp(6.0);              // S02 印章
+    addBell(10.8, 1318, 0);     // S03 霍特林高亮
+    addBell(29.0, 1568, 0.3);   // S05 红店暴涨叮咚
+    addBell(29.15, 2093, 0.3);
+    addStamp(38.7);             // S06 中心重铁锁死
+    addBell(38.72, 1850, 0);
+    [42.8, 45.2, 47.7].forEach(t => addPop(t, 640, -0.2)); // S07 剪报飞入
+    addPop(52.5, 1100, 0);      // S08 热力图
+    addStamp(62.8);             // S09 0元抄作业切屏
+    [69.6, 70.5, 71.4, 72.3].forEach((t, k) => addPop(t, 800 + k * 140, (k - 1.5) * 0.25)); // S10 多米诺骨牌
+    addBell(79.7, 1760, 0);     // S11 差异化高亮
+    addStamp(87.3);             // S12 最终商业真相印章
+
+    const fadeInN = Math.floor(0.2 * sr);
+    const fadeOutN = Math.floor(2.2 * sr);
+    for (let i = 0; i < n; i++) {
+      let g = 1.0;
+      if (i < fadeInN) g = i / fadeInN;
+      else if (i > n - fadeOutN) g = (n - i) / fadeOutN;
+      L[i] = Math.tanh(L[i] * g * 0.86);
+      R[i] = Math.tanh(R[i] * g * 0.86);
+    }
+    return { sampleRate: sr, numberOfChannels: 2, channels: [L, R] };
+  }
+
+  // ================== 播放与导出标准接口 ==================
+  let curTime = 0, isPlaying = false, isExportMode = false, isMuted = false;
+  let rafId = null, lastPerf = 0;
+  let audioCtx = null, audioBuffer = null, audioSrc = null, gainNode = null;
+
+  function formatSec(s) {
+    const ss = Math.max(0, Math.floor(s));
+    return `${String(Math.floor(ss / 60)).padStart(2, '0')}:${String(ss % 60).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    seekSlider.value = curTime.toFixed(2);
+    timeLabel.textContent = `${formatSec(curTime)} / ${formatSec(DURATION)}`;
+    playPauseBtn.textContent = isPlaying ? '暂停' : '播放';
+  }
+
+  function ensureAudioReady() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = isMuted ? 0 : 1;
+      gainNode.connect(audioCtx.destination);
+      const pcm = generateTrackPCM(audioCtx.sampleRate);
+      audioBuffer = audioCtx.createBuffer(2, pcm.channels[0].length, pcm.sampleRate);
+      audioBuffer.copyToChannel(pcm.channels[0], 0);
+      audioBuffer.copyToChannel(pcm.channels[1], 1);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function stopAudio() {
+    if (audioSrc) {
+      try { audioSrc.stop(); } catch (_) {}
+      audioSrc.disconnect();
+      audioSrc = null;
+    }
+  }
+
+  function startAudioAt(t) {
+    if (isExportMode) return;
+    ensureAudioReady();
+    stopAudio();
+    if (t >= DURATION) return;
+    audioSrc = audioCtx.createBufferSource();
+    audioSrc.buffer = audioBuffer;
+    audioSrc.connect(gainNode);
+    audioSrc.start(0, clamp(t, 0, DURATION - 0.01));
+  }
+
+  function stopLoop() {
+    isPlaying = false;
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    stopAudio();
+    updateUI();
+  }
+
+  function loop(now) {
+    if (!isPlaying || isExportMode) return;
+    const dt = Math.min(0.1, (now - lastPerf) / 1000);
+    lastPerf = now;
+    curTime += dt;
+    if (curTime >= DURATION) {
+      curTime = DURATION;
+      renderFrame(curTime);
+      stopLoop();
+      return;
+    }
+    renderFrame(curTime);
+    updateUI();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startPlay() {
+    if (isExportMode) return;
+    startOverlay.style.display = 'none';
+    if (curTime >= DURATION - 0.05) curTime = 0;
+    isPlaying = true;
+    lastPerf = performance.now();
+    startAudioAt(curTime);
+    updateUI();
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  startOverlay.addEventListener('click', startPlay);
+  playPauseBtn.addEventListener('click', () => { if (isPlaying) stopLoop(); else startPlay(); });
+  seekSlider.addEventListener('input', () => {
+    const t = Number(seekSlider.value), was = isPlaying;
+    stopLoop();
+    curTime = clamp(t, 0, DURATION);
+    renderFrame(curTime);
+    updateUI();
+    if (was) startPlay();
+  });
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? '声音:关' : '声音:开';
+    if (gainNode) gainNode.gain.value = isMuted ? 0 : 1;
+  });
+
+  window.__duration = DURATION;
+  window.__climaxAt = 38.7;
+  window.__getCanvas = () => canvas;
+  window.__setExportMode = (flag) => {
+    isExportMode = !!flag;
+    if (isExportMode) {
+      stopLoop();
+      document.body.classList.add('hide-ui');
+      startOverlay.style.display = 'none';
+      controlsEl.style.display = 'none';
+    } else {
+      document.body.classList.remove('hide-ui');
+      controlsEl.style.display = 'flex';
+    }
+  };
+  window.__seekTo = (t) => {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    isPlaying = false;
+    stopAudio();
+    curTime = clamp(Number(t) || 0, 0, DURATION);
+    renderFrame(curTime);
+    updateUI();
+  };
+  window.__renderAudio = (sampleRate = 44100) => generateTrackPCM(sampleRate);
+
+  renderFrame(0);
+  updateUI();
+})();
+</script>
+</body>
+</html>

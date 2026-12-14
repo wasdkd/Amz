@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vibe 配音工作台（快节奏剪气口 + 试听前三句 + 导出 MP3）</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.0/lame.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #1b1730 0%, #09080f 75%);
+    color: #f4f4f5;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    padding: 22px 16px 60px;
+    display: flex; justify-content: center;
+  }
+  .wrap {
+    width: min(920px, 100%);
+    background: rgba(20, 18, 32, 0.92);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 24px 22px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.65);
+  }
+  h1 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #a1a1aa; line-height: 1.55; margin-bottom: 14px; }
+  .status-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
+    margin-bottom: 16px;
+  }
+  .st-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+  .st-bad { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+  .btn-mini {
+    padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: #fff; font-size: 12px; cursor: pointer;
+  }
+
+  .top-actions { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .file-btn {
+    padding: 8px 14px; border-radius: 10px; border: 1px dashed rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.1); color: #7dd3fc; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .stat-pill { font-size: 12px; color: #cbd5f5; background: rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 999px; }
+
+  textarea {
+    width: 100%; height: 210px; padding: 14px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14); background: #0c0b14; color: #f4f4f5;
+    font-size: 14px; line-height: 1.7; resize: vertical; margin-bottom: 14px;
+    font-family: inherit;
+  }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 14px;
+  }
+  .field {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 11px 12px;
+  }
+  .field label {
+    display: flex; justify-content: space-between; font-size: 12px; color: #cbd5f5; margin-bottom: 7px;
+  }
+  .field label b { color: #fbbf24; }
+  .field select, .field input[type="range"] { width: 100%; }
+  .field select {
+    padding: 8px 10px; border-radius: 8px; background: #0c0b14; color: #fff;
+    border: 1px solid rgba(255,255,255,0.16); font-size: 13px;
+  }
+  .field input[type="range"] { accent-color: #f59e0b; cursor: pointer; }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .btn {
+    flex: 1; min-width: 190px; padding: 14px; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 800; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-preview { background: #27273a; color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); }
+  .btn-export { background: linear-gradient(90deg, #f59e0b, #ef4444); color: #140f24; }
+  .btn-dl { display: none; width: 100%; margin-top: 10px; background: #10b981; color: #052e16; }
+  .btn-dl.show { display: block; }
+
+  .progress-wrap {
+    display: none; margin-top: 14px; background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px;
+  }
+  .progress-wrap.show { display: block; }
+  .p-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 6px; }
+  .p-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.1s; }
+  .p-txt { font-size: 12px; color: #cbd5f5; display: flex; justify-content: space-between; }
+
+  audio { width: 100%; margin-top: 12px; display: none; }
+  audio.show { display: block; }
+
+  .timeline-box {
+    display: none; margin-top: 14px; max-height: 210px; overflow-y: auto;
+    background: #0c0b14; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.7; color: #d4d4d8;
+  }
+  .timeline-box.show { display: block; }
+  .tl-item { display: flex; gap: 10px; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 3px 0; }
+  .tl-time { color: #fbbf24; font-variant-numeric: tabular-nums; min-width: 105px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>🎙️ Vibe 配音工作台</h1>
+  <div class="sub">上传或粘贴“一行一句”解说文稿 → 调语速、裁除句尾拖沓静音、单独调前3句节奏 → 试听前三句 → 一键导出 MP3！</div>
+
+  <div id="statusBar" class="status-bar st-bad">
+    <span id="statusTxt">⏳ 正在连接本地 Vibe配音引擎 (http://127.0.0.1:8765)...</span>
+    <button class="btn-mini" id="retryBtn">重新连接</button>
+  </div>
+
+  <div class="top-actions">
+    <label class="file-btn">📂 上传文稿 (.txt / .srt) <input type="file" id="txtInput" accept=".txt,.srt" hidden /></label>
+    <span class="stat-pill" id="lineStat">当前共 0 句 · 0 字</span>
+    <span class="stat-pill" id="durStat">合成总时长：未合成</span>
+  </div>
+
+  <textarea id="scriptBox" placeholder="请把 AI 生成的【纯净逐行配音稿】粘贴到这里（一行一句，空行会自动忽略）..."></textarea>
+
+  <div class="grid">
+    <div class="field">
+      <label><span>解说音色（微软神经语音）</span></label>
+      <select id="voiceSelect">
+        <option value="zh-CN-YunxiNeural">云希 · 抖音热门解说男声</option>
+        <option value="zh-CN-YunjianNeural">云健 · 激昂干脆男声</option>
+        <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声</option>
+        <option value="zh-CN-XiaoyiNeural">晓伊 · 灵动干脆女声</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label><span>全局语速（推荐 +20%~+30%）</span><b id="rateVal">+25%</b></label>
+      <input type="range" id="rateRange" min="-10" max="60" step="5" value="25" />
+    </div>
+
+    <div class="field">
+      <label><span>音调微调</span><b id="pitchVal">+2Hz</b></label>
+      <input type="range" id="pitchRange" min="-15" max="15" step="1" value="2" />
+    </div>
+
+    <div class="field">
+      <label><span>前3句间隔（第1→2、第2→3句）</span><b id="gapFirstVal">110 ms</b></label>
+      <input type="range" id="gapFirstRange" min="0" max="600" step="10" value="110" />
+    </div>
+
+    <div class="field">
+      <label><span>第3句之后每句间隔</span><b id="gapRestVal">180 ms</b></label>
+      <input type="range" id="gapRestRange" min="0" max="800" step="10" value="180" />
+    </div>
+
+    <div class="field">
+      <label><span>自动剪掉句尾多余空白</span><b id="trimVal">开启（更紧凑）</b></label>
+      <select id="trimSelect">
+        <option value="1" selected>开启 · 自动剪除微软自带拖沓尾音</option>
+        <option value="0">关闭 · 保留原始句尾空白</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-preview" id="preview3Btn" disabled>🎧 试听前三句话（调节奏必用）</button>
+    <button class="btn btn-export" id="exportBtn" disabled>🚀 合成全文并导出 MP3</button>
+  </div>
+  <button class="btn btn-dl" id="dlBtn">⬇️ 重新下载音频文件</button>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="p-bar"><div class="p-fill" id="pFill"></div></div>
+    <div class="p-txt"><span id="pTxt">准备中...</span><span id="pPct">0%</span></div>
+  </div>
+
+  <audio id="audioPlayer" controls></audio>
+  <div class="timeline-box" id="timelineBox"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const API_BASE = 'http://127.0.0.1:8765';
+  const statusBar = document.getElementById('statusBar');
+  const statusTxt = document.getElementById('statusTxt');
+  const retryBtn = document.getElementById('retryBtn');
+  const txtInput = document.getElementById('txtInput');
+  const scriptBox = document.getElementById('scriptBox');
+  const lineStat = document.getElementById('lineStat');
+  const durStat = document.getElementById('durStat');
+  const voiceSelect = document.getElementById('voiceSelect');
+  const rateRange = document.getElementById('rateRange');
+  const rateVal = document.getElementById('rateVal');
+  const pitchRange = document.getElementById('pitchRange');
+  const pitchVal = document.getElementById('pitchVal');
+  const gapFirstRange = document.getElementById('gapFirstRange');
+  const gapFirstVal = document.getElementById('gapFirstVal');
+  const gapRestRange = document.getElementById('gapRestRange');
+  const gapRestVal = document.getElementById('gapRestVal');
+  const trimSelect = document.getElementById('trimSelect');
+  const trimVal = document.getElementById('trimVal');
+  const preview3Btn = document.getElementById('preview3Btn');
+  const exportBtn = document.getElementById('exportBtn');
+  const dlBtn = document.getElementById('dlBtn');
+  const progressWrap = document.getElementById('progressWrap');
+  const pFill = document.getElementById('pFill');
+  const pTxt = document.getElementById('pTxt');
+  const pPct = document.getElementById('pPct');
+  const audioPlayer = document.getElementById('audioPlayer');
+  const timelineBox = document.getElementById('timelineBox');
+
+  let engineReady = false;
+  let lastDownloadUrl = null;
+  let lastDownloadName = 'vibe_voiceover.mp3';
+  const audioCache = new Map(); // 缓存单句音频，调间隔重拼秒响应
+
+  function parseLines(raw) {
+    return raw
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      // 自动过滤纯序号或 SRT 时间轴行
+      .filter(s => s && !/^\d+$/.test(s) && !/^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(s));
+  }
+
+  function updateScriptStats() {
+    const lines = parseLines(scriptBox.value);
+    const chars = lines.join('').length;
+    lineStat.textContent = `当前共 ${lines.length} 句 · ${chars} 字`;
+    const canRun = engineReady && lines.length > 0;
+    preview3Btn.disabled = !canRun;
+    exportBtn.disabled = !canRun;
+  }
+
+  scriptBox.addEventListener('input', updateScriptStats);
+  txtInput.addEventListener('change', async () => {
+    const f = txtInput.files[0];
+    if (!f) return;
+    scriptBox.value = await f.text();
+    updateScriptStats();
+  });
+
+  rateRange.addEventListener('input', () => {
+    const v = Number(rateRange.value);
+    rateVal.textContent = (v >= 0 ? `+${v}%` : `${v}%`);
+  });
+  pitchRange.addEventListener('input', () => {
+    const v = Number(pitchRange.value);
+    pitchVal.textContent = (v >= 0 ? `+${v}Hz` : `${v}Hz`);
+  });
+  gapFirstRange.addEventListener('input', () => { gapFirstVal.textContent = `${gapFirstRange.value} ms`; });
+  gapRestRange.addEventListener('input', () => { gapRestVal.textContent = `${gapRestRange.value} ms`; });
+  trimSelect.addEventListener('change', () => {
+    trimVal.textContent = trimSelect.value === '1' ? '开启（更紧凑）' : '关闭（保留原空白）';
+  });
+
+  async function checkEngine() {
+    statusBar.className = 'status-bar st-bad';
+    statusTxt.textContent = '⏳ 正在连接本地 Vibe配音引擎...';
+    try {
+      const res = await fetch(`${API_BASE}/health`);
+      const data = await res.json();
+      if (!data.ok) throw new Error('引擎未就绪');
+      engineReady = true;
+      statusBar.className = 'status-bar st-ok';
+      statusTxt.textContent = `✅ 已连接本地 Vibe配音引擎 (edge-tts ${data.version || ''})`;
+
+      // 拉取音色列表
+      const vRes = await fetch(`${API_BASE}/voices`);
+      const vData = await vRes.json();
+      if (Array.isArray(vData.voices) && vData.voices.length > 0) {
+        const prev = voiceSelect.value;
+        voiceSelect.innerHTML = vData.voices.map(v =>
+          `<option value="${v.ShortName}">${v.FriendlyName || v.ShortName}</option>`
+        ).join('');
+        if ([...voiceSelect.options].some(o => o.value === prev)) voiceSelect.value = prev;
+      }
+    } catch (_) {
+      engineReady = false;
+      statusBar.className = 'status-bar st-bad';
+      statusTxt.textContent = '❌ 未检测到本地引擎！请先双击运行同目录下的【Vibe配音引擎.exe】，再点右侧重试。';
+    }
+    updateScriptStats();
+  }
+  retryBtn.addEventListener('click', checkEngine);
+
+  async function fetchSentenceMP3(text, voice, rate, pitch) {
+    const key = `${voice}|${rate}|${pitch}|${text}`;
+    if (audioCache.has(key)) return audioCache.get(key).slice(0);
+    const res = await fetch(`${API_BASE}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice, rate, pitch }),
+    });
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}`;
+      try { const j = await res.json(); errMsg = j.error || errMsg; } catch (_) {}
+      throw new Error(errMsg);
+    }
+    const buf = await res.arrayBuffer();
+    audioCache.set(key, buf.slice(0));
+    return buf;
+  }
+
+  function trimSilence(floatArr, sr, doTrim) {
+    if (!doTrim || floatArr.length === 0) return floatArr;
+    const thr = 0.012;
+    let start = 0;
+    while (start < floatArr.length && Math.abs(floatArr[start]) < thr) start++;
+    let end = floatArr.length - 1;
+    while (end > start && Math.abs(floatArr[end]) < thr) end--;
+
+    if (end <= start) return floatArr.slice(0, Math.min(floatArr.length, Math.floor(0.1 * sr)));
+
+    const padStart = Math.floor(0.015 * sr);
+    const padEnd = Math.floor(0.025 * sr);
+    const s0 = Math.max(0, start - padStart);
+    const s1 = Math.min(floatArr.length, end + padEnd);
+    const out = floatArr.slice(s0, s1);
+
+    // 5ms 微淡入淡出，消除拼接爆音
+    const fade = Math.min(Math.floor(0.005 * sr), Math.floor(out.length / 4));
+    for (let i = 0; i < fade; i++) {
+      out[i] *= i / fade;
+      out[out.length - 1 - i] *= i / fade;
+    }
+    return out;
+  }
+
+  function encodeWavBlob(samples, sr) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true);
+    view.setUint32(28, sr * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return new Blob([view], { type: 'audio/wav' });
+  }
+
+  function encodeMp3OrWav(samples, sr) {
+    if (typeof lamejs !== 'undefined' && typeof lamejs.Mp3Encoder === 'function') {
+      try {
+        const enc = new lamejs.Mp3Encoder(1, sr, 128);
+        const int16 = new Int16Array(samples.length);
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          int16[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+        }
+        const chunks = [];
+        const block = 1152;
+        for (let i = 0; i < int16.length; i += block) {
+          const buf = enc.encodeBuffer(int16.subarray(i, i + block));
+          if (buf.length > 0) chunks.push(new Uint8Array(buf));
+        }
+        const tail = enc.flush();
+        if (tail.length > 0) chunks.push(new Uint8Array(tail));
+        return { blob: new Blob(chunks, { type: 'audio/mp3' }), ext: '.mp3' };
+      } catch (e) {
+        console.warn('MP3 编码异常，自动降级为无损 WAV：', e);
+      }
+    }
+    return { blob: encodeWavBlob(samples, sr), ext: '.wav' };
+  }
+
+  async function runSynthesis(isPreview3) {
+    const allLines = parseLines(scriptBox.value);
+    const lines = isPreview3 ? allLines.slice(0, 3) : allLines;
+    if (lines.length === 0) return;
+
+    preview3Btn.disabled = true;
+    exportBtn.disabled = true;
+    dlBtn.classList.remove('show');
+    progressWrap.classList.add('show');
+
+    const voice = voiceSelect.value;
+    const rate = rateVal.textContent;
+    const pitch = pitchVal.textContent;
+    const gapFirstSec = Number(gapFirstRange.value) / 1000;
+    const gapRestSec = Number(gapRestRange.value) / 1000;
+    const doTrim = trimSelect.value === '1';
+
+    const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const sr = tmpCtx.sampleRate;
+
+    try {
+      const segments = [];
+      for (let i = 0; i < lines.length; i++) {
+        const pct = ((i + 1) / lines.length) * 80;
+        pFill.style.width = pct.toFixed(1) + '%';
+        pPct.textContent = Math.round(pct) + '%';
+        pTxt.textContent = `正在合成第 ${i + 1} / ${lines.length} 句：${lines[i].slice(0, 14)}...`;
+
+        const ab = await fetchSentenceMP3(lines[i], voice, rate, pitch);
+        const decoded = await tmpCtx.decodeAudioData(ab);
+        const mono = trimSilence(decoded.getChannelData(0), decoded.sampleRate, doTrim);
+        segments.push({ text: lines[i], samples: mono, sr: decoded.sampleRate });
+      }
+
+      // 计算总采样数并拼接
+      const outSr = segments[0].sr;
+      let totalLen = 0;
+      const timeline = [];
+      for (let i = 0; i < segments.length; i++) {
+        const startSec = totalLen / outSr;
+        totalLen += segments[i].samples.length;
+        const endSec = totalLen / outSr;
+        timeline.push({ idx: i + 1, start: startSec, end: endSec, text: segments[i].text });
+        if (i < segments.length - 1) {
+          const gapSec = i < 2 ? gapFirstSec : gapRestSec;
+          totalLen += Math.round(gapSec * outSr);
+        }
+      }
+
+      pFill.style.width = '90%';
+      pPct.textContent = '90%';
+      pTxt.textContent = isPreview3 ? '正在生成前三句试听...' : '正在编码导出 MP3...';
+      await new Promise(r => setTimeout(r, 20));
+
+      const merged = new Float32Array(totalLen);
+      let cursor = 0;
+      for (let i = 0; i < segments.length; i++) {
+        merged.set(segments[i].samples, cursor);
+        cursor += segments[i].samples.length;
+        if (i < segments.length - 1) {
+          const gapSec = i < 2 ? gapFirstSec : gapRestSec;
+          cursor += Math.round(gapSec * outSr);
+        }
+      }
+
+      const totalDur = totalLen / outSr;
+      durStat.textContent = `${isPreview3 ? '前三句' : '全文'}总时长：${totalDur.toFixed(2)} 秒`;
+      durStat.style.color = (!isPreview3 && totalDur > 90) ? '#fca5a5' : '#6ee7b7';
+
+      timelineBox.innerHTML = timeline.map(t =>
+        `<div class="tl-item"><span class="tl-time">${t.start.toFixed(2)}s - ${t.end.toFixed(2)}s</span><span>${t.idx}. ${t.text}</span></div>`
+      ).join('');
+      timelineBox.classList.add('show');
+
+      const outFile = encodeMp3OrWav(merged, outSr);
+      if (lastDownloadUrl) URL.revokeObjectURL(lastDownloadUrl);
+      lastDownloadUrl = URL.createObjectURL(outFile.blob);
+      lastDownloadName = (isPreview3 ? '试听前三句' : 'Vibe配音成片') + `_${totalDur.toFixed(1)}s` + outFile.ext;
+
+      audioPlayer.src = lastDownloadUrl;
+      audioPlayer.classList.add('show');
+
+      pFill.style.width = '100%';
+      pPct.textContent = '100%';
+
+      if (isPreview3) {
+        pTxt.textContent = `✅ 前三句合成完成（共 ${totalDur.toFixed(2)} 秒），正在为你播放试听！`;
+        audioPlayer.play().catch(() => {});
+      } else {
+        pTxt.textContent = `✅ 导出成功！总时长 ${totalDur.toFixed(2)} 秒（格式 ${outFile.ext.toUpperCase()}）`;
+        dlBtn.classList.add('show');
+        const a = document.createElement('a');
+        a.href = lastDownloadUrl;
+        a.download = lastDownloadName;
+        a.click();
+      }
+    } catch (err) {
+      pTxt.textContent = '❌ 合成失败：' + err.message;
+      alert('合成失败：' + err.message);
+    } finally {
+      await tmpCtx.close();
+      updateScriptStats();
+    }
+  }
+
+  preview3Btn.addEventListener('click', () => runSynthesis(true));
+  exportBtn.addEventListener('click', () => runSynthesis(false));
+  dlBtn.addEventListener('click', () => {
+    if (!lastDownloadUrl) return;
+    const a = document.createElement('a');
+    a.href = lastDownloadUrl;
+    a.download = lastDownloadName;
+    a.click();
+  });
+
+  checkEngine();
+})();
+</script>
+</body>
+</html>

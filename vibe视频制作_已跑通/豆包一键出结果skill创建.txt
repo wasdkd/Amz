@@ -1,0 +1,38 @@
+豆包
+指令一：
+部署github上的dy-hashiqi作者VibeDS-skill到技能库
+
+
+指令二：
+用vibeDS skill(hyperframes-vibe-169)技能做一支16:9横版科普视频：
+--主题：<为什么两个人明明相爱，却总陷入“你追我逃”？>
+--时长：90秒，10个模块化分镜，1920×1080
+--锚词：<17秒重拍爆发的那个词，2-6个字>
+--写作体系：锚词驱动高潮模板(17s精确爆发)
+--底部tagline在每个scene开始后0.8~2.5s就出现，不要等到末尾
+--gsap用项目内本地assets/gsap.min.js，不要用CDN
+--主index.html在项目根目录，子组合在compositions/，每个scene自己引~/assets/gsap.min.js
+--写完直接npx hyperframes lint,通过后render导出MP4
+--全程自主创作，不用中途确认，直接出成品
+
+
+
+#################################
+
+用vibeDS skill(hyperframes-vibe-169)技能做一支16:9横版科普视频：
+--主题：<为什么人越缺爱，越容易推开真正对你好的人？>
+--时长：90秒，10个模块化分镜，1920×1080，30fps
+--锚词：<17秒重拍爆发的那个词，2-6个字>
+--写作体系：锚词驱动高潮模板(17s精确爆发)
+--节奏：抖音快节奏。每镜9秒切三拍，字幕在镜内0.16s/2.55s/5.30s换内容，前两拍2.46s/5.20s退场；每拍入0.26~0.32s、出0.17~0.18s
+--排版：中央大字，不用左右分栏。第一拍104~230px、第二拍84~94px、第三拍50~56px，关键词用accent色；右上角190px半透明大编号，顶部accent进度条
+--配音：必须全程有配音，音色固定云健(zh-CN-YunjianNeural，本地edge-tts合成，不许用text_to_audio_plus)。每镜一句38~48字，念完8.0~8.2s，9秒镜长只留约0.9秒换气，全片人声不断
+--台词要求：口语短句，一句里安排2~3个语义落点，对得上镜内三拍；首镜抓人，锚词镜留最狠的半句，末镜给一句能被截屏的话
+--配音后期：silencedetect定位首尾静音后用-ss/-to精确切片+loudnorm(I=-15:TP=-1.0:LRA=9)，不许用silenceremove的stop参数整段裁；落盘assets/voice/sN.wav
+--音频挂载：10条audio全部平铺在主index.html的#root下，data-start写绝对秒(0/8/17/26/35/44/53/62/71/80)，data-duration写ffprobe实测时长，data-track-index用20~29，必须有id
+--底部tagline在每个scene开始后0.8~2.5s就出现，不要等到末尾
+--图形：每镜1个主图形+最多1个辅助，居中600×260视觉带(bottom:150px)，按语义做(靠近退开/天平/连续叉/门缝暖光等)，透明度0.85~0.9，不许飘在右下角
+--gsap用项目内本地assets/gsap.min.js，不要用CDN
+--主index.html在项目根目录，子组合在compositions/，每个scene自己引../assets/gsap.min.js
+--写完直接npx -y hyperframes@0.9.86 lint，通过后render导出MP4(-w 1 --fps 30 --strict)，render完抽帧+silencedetect复核
+--全程自主创作，不用中途确认，直接出成品
