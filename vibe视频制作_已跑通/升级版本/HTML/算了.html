@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>为什么你发出去的“在吗”，最后都删成了“算了”？</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #08090C;
+    color: #EAE2D3;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stageWrap {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    max-width: 100vw;
+    max-height: 100vh;
+    aspect-ratio: 9 / 16;
+    background: #0F1014;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    display: block;
+  }
+  #startOverlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(28, 25, 24, 0.92), rgba(10, 11, 15, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 32px;
+    text-align: center;
+    transition: opacity 0.4s ease;
+  }
+  #startOverlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .badge {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: #E5A95D;
+    border: 1px solid rgba(229, 169, 93, 0.4);
+    padding: 6px 16px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .overlay-title {
+    font-size: clamp(22px, 4.5vw, 32px);
+    font-weight: 700;
+    line-height: 1.45;
+    max-width: 540px;
+    margin-bottom: 14px;
+    color: #F4EFE6;
+  }
+  .overlay-sub {
+    font-size: 14px;
+    color: #9A958C;
+    margin-bottom: 34px;
+  }
+  #playStartBtn {
+    background: linear-gradient(135deg, #E5A95D, #C8833B);
+    color: #141210;
+    border: none;
+    padding: 15px 40px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 999px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 30px rgba(229, 169, 93, 0.28);
+    transition: transform 0.15s ease;
+  }
+  #playStartBtn:active { transform: scale(0.96); }
+  #controls {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 480px);
+    background: rgba(18, 20, 26, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(234, 226, 211, 0.14);
+    border-radius: 16px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+    font-size: 12px;
+  }
+  #controls.export-hidden { display: none !important; }
+  .ctrl-btn {
+    background: rgba(229, 169, 93, 0.18);
+    color: #E5A95D;
+    border: 1px solid rgba(229, 169, 93, 0.35);
+    border-radius: 8px;
+    padding: 6px 11px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  #scrubber {
+    flex: 1;
+    accent-color: #E5A95D;
+    cursor: pointer;
+  }
+  #timeLabel {
+    color: #CFC4B0;
+    font-variant-numeric: tabular-nums;
+    min-width: 78px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+</div>
+
+<div id="startOverlay">
+  <div class="badge">深夜心理观察 · 90S 胶片日记</div>
+  <div class="overlay-title">为什么你发出去的“在吗”，<br>最后都删成了“算了”？</div>
+  <div class="overlay-sub">建议开启声音观看 · 原生音频拟音同步</div>
+  <button id="playStartBtn">点击开启声音并播放</button>
+</div>
+
+<div id="controls">
+  <button id="togglePlayBtn" class="ctrl-btn">播放</button>
+  <input id="scrubber" type="range" min="0" max="90" step="0.05" value="0" />
+  <span id="timeLabel">00:00 / 01:30</span>
+  <button id="muteBtn" class="ctrl-btn">声音</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 1080;
+  const H = 1920;
+  const DURATION = 90.0;
+  const CJK_FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const MONO_FONT = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Noto Sans CJK SC", sans-serif';
+
+  // Skin-A Palette: Deep Charcoal / Warm Amber / Dark Wine Red / WeChat Green / Cream Paper
+  const PAL = {
+    bg: '#0F1014',
+    bgCard: '#171920',
+    bgElevated: '#21242E',
+    amber: '#E5A95D',
+    amberBright: '#F5CB86',
+    amberDim: 'rgba(229, 169, 93, 0.22)',
+    wine: '#8C2430',
+    wineBright: '#C7404E',
+    wxGreen: '#95EC69',
+    wxGreenDark: '#5BA33A',
+    cream: '#EAE2D3',
+    creamWarm: '#DFD2BC',
+    muted: '#7B8294',
+    ink: '#14161C',
+    line: 'rgba(234, 226, 211, 0.14)'
+  };
+
+  // Deterministic PRNG (Mulberry32) - Zero Math.random()
+  function createRNG(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s += 0x6D2B79F5;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Math & Easing helpers
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = (t) => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBack = (t) => {
+    const x = clamp(t, 0, 1);
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+
+  // Canvas & Offscreen Grain Pattern (256x256 pre-baked)
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function bakeGrainPattern(seed, baseLight, contrast) {
+    const off = document.createElement('canvas');
+    off.width = 256;
+    off.height = 256;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(256, 256);
+    const d = img.data;
+    const rng = createRNG(seed);
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rng() - 0.5) * contrast;
+      const v = clamp(baseLight + n, 0, 255);
+      d[i] = v;
+      d[i + 1] = clamp(v - 3, 0, 255);
+      d[i + 2] = clamp(v - 8, 0, 255);
+      d[i + 3] = 26;
+    }
+    octx.putImageData(img, 0, 0);
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  const darkGrainPattern = bakeGrainPattern(20261213, 128, 120);
+  const paperGrainPattern = bakeGrainPattern(9876543, 160, 80);
+
+  // Scene Definitions (12 scenes = 90.0s)
+  const SCENES = [
+    { id: 1, start: 0.0,  end: 7.5,  tag: '深夜试探', trans: 'none' },
+    { id: 2, start: 7.5,  end: 15.0, tag: '沉默重量', trans: 'wipe' },
+    { id: 3, start: 15.0, end: 22.5, tag: '预期拒绝', trans: 'zoom' },
+    { id: 4, start: 22.5, end: 29.5, tag: '空白支票', trans: 'flash' },
+    { id: 5, start: 29.5, end: 37.0, tag: '时间隔阂', trans: 'wipe' },
+    { id: 6, start: 37.0, end: 45.0, tag: '已读不回', trans: 'slide' },
+    { id: 7, start: 45.0, end: 53.0, tag: '输入落空', trans: 'zoom' },
+    { id: 8, start: 53.0, end: 60.0, tag: '本能防御', trans: 'slide' },
+    { id: 9, start: 60.0, end: 67.5, tag: '折叠委屈', trans: 'wipe' },
+    { id: 10, start: 67.5, end: 75.5, tag: '打破内耗', trans: 'flash' },
+    { id: 11, start: 75.5, end: 83.0, tag: '自我价值', trans: 'zoom' },
+    { id: 12, start: 83.0, end: 90.0, tag: '今夜好梦', trans: 'slide' }
+  ];
+
+  // Exact 39 Voiceover Subtitles synced to scenes
+  const SUBTITLES = [
+    { s: 0.2,  e: 2.3,  t: '凌晨两点，你打下“在吗”两个字。' },
+    { s: 2.3,  e: 4.9,  t: '盯着发送键犹豫十秒，又退格删光。' },
+    { s: 4.9,  e: 7.3,  t: '最后叹口气，把话咽成一句“算了”。' },
+    { s: 7.6,  e: 10.1, t: '为什么短短两个字，重得像块石头？' },
+    { s: 10.1, e: 12.6, t: '你不是怕打字，你是怕点下发送后，' },
+    { s: 12.6, e: 14.8, t: '换来一阵漫长又冰冷的沉默。' },
+    { s: 15.1, e: 16.9, t: '心理学管这叫“预期拒绝”。' },
+    { s: 16.9, e: 19.0, t: '话还没发，大脑先演完惨剧。' },
+    { s: 19.0, e: 20.7, t: '怕收到冷冰冰的问号，' },
+    { s: 20.7, e: 22.3, t: '更怕消息彻底石沉大海。' },
+    { s: 22.6, e: 24.6, t: '而且“在吗”本身就是个陷阱。' },
+    { s: 24.6, e: 26.9, t: '它像一张没写金额的空白支票。' },
+    { s: 26.9, e: 29.3, t: '问的人心虚试探，接的人压力山大。' },
+    { s: 29.6, e: 32.1, t: '你点开头像，翻到上一次聊天记录。' },
+    { s: 32.1, e: 34.3, t: '日期赫然停在好几个月之前。' },
+    { s: 34.3, e: 36.8, t: '你瞬间觉得，现在开口是不是太打扰。' },
+    { s: 37.1, e: 39.3, t: '你退出来，翻了遍他的朋友圈。' },
+    { s: 39.3, e: 41.3, t: '发现五分钟前他刚点过赞。' },
+    { s: 41.3, e: 43.1, t: '原来他并不是没看手机，' },
+    { s: 43.1, e: 44.8, t: '只是不想回你的消息。' },
+    { s: 45.1, e: 47.7, t: '深夜屏幕的微光，照出的全是内耗。' },
+    { s: 47.7, e: 50.3, t: '顶栏闪过正在输入，三秒后又消失。' },
+    { s: 50.3, e: 52.8, t: '这短暂的落空，足够让你彻夜失眠。' },
+    { s: 53.1, e: 55.5, t: '你反复退格，其实是本能的防御。' },
+    { s: 55.5, e: 57.9, t: '只要我不发，就永远不会被拒绝。' },
+    { s: 57.9, e: 59.8, t: '宁可先删光，也要保住体面。' },
+    { s: 60.1, e: 62.5, t: '可“算了”两个字，从来不是真的释怀。' },
+    { s: 62.5, e: 65.0, t: '它是你把委屈折叠，重新塞回心底。' },
+    { s: 65.0, e: 67.3, t: '越怕添麻烦的人，越习惯深夜沉默。' },
+    { s: 67.6, e: 69.5, t: '想走出内耗，先戒掉“在吗”。' },
+    { s: 69.5, e: 71.9, t: '下次找人，把事直接说在第一句。' },
+    { s: 71.9, e: 73.7, t: '再附带一句“有空再回”，' },
+    { s: 73.7, e: 75.3, t: '给彼此留足呼吸空间。' },
+    { s: 75.6, e: 78.0, t: '真正在乎你的人，不怕你随时打扰。' },
+    { s: 78.0, e: 80.6, t: '让你反复斟酌的关系，其实早有答案。' },
+    { s: 80.6, e: 82.8, t: '别拿回复速度，去丈量自己的价值。' },
+    { s: 83.1, e: 84.7, t: '想说的话，坦荡发出去。' },
+    { s: 84.7, e: 86.2, t: '不值得的人，干脆别问。' },
+    { s: 86.2, e: 87.8, t: '放下手机，祝你今夜好梦。' }
+  ];
+
+  // =========================================================
+  // Reusable UI & Illustration Component Library (Zero shadowBlur)
+  // =========================================================
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function fillRoundRect(c, x, y, w, h, r, fill) {
+    roundRectPath(c, x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  function strokeRoundRect(c, x, y, w, h, r, stroke, lw = 2) {
+    roundRectPath(c, x, y, w, h, r);
+    c.strokeStyle = stroke;
+    c.lineWidth = lw;
+    c.stroke();
+  }
+
+  function drawSoftShadowRect(c, x, y, w, h, r, dx = 0, dy = 16, alpha = 0.35) {
+    fillRoundRect(c, x + dx - 8, y + dy - 4, w + 16, h + 16, r + 8, `rgba(0,0,0,${alpha * 0.45})`);
+    fillRoundRect(c, x + dx, y + dy, w, h, r, `rgba(0,0,0,${alpha})`);
+  }
+
+  function drawWeChatBubble(c, x, y, w, h, text, isGreen, tailRight, fontSize = 36) {
+    const bg = isGreen ? PAL.wxGreen : '#262A34';
+    const fg = isGreen ? PAL.ink : PAL.cream;
+    drawSoftShadowRect(c, x, y, w, h, 18, 0, 10, 0.32);
+    fillRoundRect(c, x, y, w, h, 18, bg);
+    // Speech tail triangle
+    c.beginPath();
+    if (tailRight) {
+      c.moveTo(x + w - 2, y + 26);
+      c.lineTo(x + w + 16, y + 36);
+      c.lineTo(x + w - 2, y + 48);
+    } else {
+      c.moveTo(x + 2, y + 26);
+      c.lineTo(x - 16, y + 36);
+      c.lineTo(x + 2, y + 48);
+    }
+    c.closePath();
+    c.fillStyle = bg;
+    c.fill();
+
+    if (text) {
+      c.fillStyle = fg;
+      c.font = `600 ${fontSize}px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(text, x + 28, y + h / 2 + 2);
+    }
+  }
+
+  function drawStamp(c, x, y, text, color, rotDeg = -10, scale = 1, w = 220, h = 84) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((rotDeg * Math.PI) / 180);
+    c.scale(scale, scale);
+    strokeRoundRect(c, -w / 2, -h / 2, w, h, 10, color, 5);
+    strokeRoundRect(c, -w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 6, color, 2);
+    c.fillStyle = color;
+    c.font = `800 34px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, 0, 2);
+    c.restore();
+  }
+
+  function drawBackground(c, warmGlowY = 780, glowAlpha = 0.14) {
+    c.fillStyle = PAL.bg;
+    c.fillRect(0, 0, W, H);
+    const g = c.createRadialGradient(W / 2, warmGlowY, 30, W / 2, warmGlowY, 820);
+    g.addColorStop(0, `rgba(229, 169, 93, ${glowAlpha})`);
+    g.addColorStop(0.55, `rgba(140, 36, 48, ${glowAlpha * 0.35})`);
+    g.addColorStop(1, 'rgba(15, 16, 20, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+  }
+
+  function drawFilmOverlay(c, isLightPoster = false) {
+    c.save();
+    c.fillStyle = isLightPoster ? paperGrainPattern : darkGrainPattern;
+    c.fillRect(0, 0, W, H);
+    // Film vignette (radial gradient)
+    const vig = c.createRadialGradient(W / 2, H / 2, W * 0.35, W / 2, H / 2, H * 0.65);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, isLightPoster ? 'rgba(20,16,12,0.28)' : 'rgba(5,6,9,0.58)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+
+  function drawTopHUD(c, sceneIdx, tag, globalT, isLight) {
+    // Progress bar at very top
+    c.fillStyle = isLight ? 'rgba(20,22,28,0.12)' : 'rgba(234,226,211,0.1)';
+    c.fillRect(0, 0, W, 8);
+    c.fillStyle = isLight ? PAL.wine : PAL.amber;
+    c.fillRect(0, 0, W * (globalT / DURATION), 8);
+
+    const textCol = isLight ? 'rgba(20,22,28,0.72)' : 'rgba(234,226,211,0.72)';
+    const accentCol = isLight ? PAL.wine : PAL.amber;
+    c.save();
+    c.font = `700 26px ${MONO_FONT}`;
+    c.fillStyle = accentCol;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(`${String(sceneIdx).padStart(2, '0')} / 12`, 72, 108);
+
+    c.font = `600 26px ${CJK_FONT}`;
+    c.fillStyle = textCol;
+    c.textAlign = 'right';
+    c.fillText(`# ${tag}`, W - 72, 108);
+
+    c.strokeStyle = isLight ? 'rgba(20,22,28,0.14)' : 'rgba(234,226,211,0.12)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(72, 140);
+    c.lineTo(W - 72, 140);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawSubtitle(c, t) {
+    let active = null;
+    for (let i = 0; i < SUBTITLES.length; i++) {
+      if (t >= SUBTITLES[i].s && t <= SUBTITLES[i].e) {
+        active = SUBTITLES[i];
+        break;
+      }
+    }
+    if (!active) return;
+
+    const fadeIn = clamp((t - active.s) / 0.14, 0, 1);
+    const fadeOut = clamp((active.e - t) / 0.14, 0, 1);
+    const alpha = Math.min(fadeIn, fadeOut);
+
+    c.save();
+    c.globalAlpha = alpha;
+    c.font = `700 40px ${CJK_FONT}`;
+    const textW = c.measureText(active.t).width;
+    const padX = 44;
+    const boxW = Math.min(W - 96, textW + padX * 2);
+    const boxH = 88;
+    const boxX = (W - boxW) / 2;
+    const centerY = 1675; // Safe zone 10~14% from bottom
+    const boxY = centerY - boxH / 2;
+
+    drawSoftShadowRect(c, boxX, boxY, boxW, boxH, 22, 0, 8, 0.45);
+    fillRoundRect(c, boxX, boxY, boxW, boxH, 22, 'rgba(15, 16, 20, 0.86)');
+    strokeRoundRect(c, boxX, boxY, boxW, boxH, 22, 'rgba(229, 169, 93, 0.36)', 2);
+
+    c.fillStyle = '#F7F2E8';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(active.t, W / 2, centerY + 2);
+    c.restore();
+  }
+
+  // =========================================================
+  // 12 Distinct Visual Scenes
+  // =========================================================
+
+  // Scene 1 (0.0-7.5s): WeChat Input Box Close-up + Keyboard Typing & Backspacing
+  function renderScene1(c, localT, dur) {
+    drawBackground(c, 820, 0.16);
+    const p = localT / dur;
+
+    // Subtle midnight clock at top center
+    c.save();
+    c.fillStyle = PAL.amber;
+    c.font = `700 42px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('02:14 AM', W / 2, 260);
+    c.fillStyle = PAL.muted;
+    c.font = `500 26px ${CJK_FONT}`;
+    c.fillText('深夜聊天窗口', W / 2, 308);
+    c.restore();
+
+    // Phone bottom chat container card
+    const cardX = 80, cardY = 390, cardW = W - 160, cardH = 1040;
+    drawSoftShadowRect(c, cardX, cardY, cardW, cardH, 36, 0, 24, 0.55);
+    fillRoundRect(c, cardX, cardY, cardW, cardH, 36, '#181A22');
+    strokeRoundRect(c, cardX, cardY, cardW, cardH, 36, PAL.line, 2);
+
+    // Ghost history above
+    drawWeChatBubble(c, cardX + 54, cardY + 70, 320, 84, '最近还好吗？', false, false, 30);
+    c.fillStyle = PAL.muted;
+    c.font = `500 24px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('— 104 天前 —', W / 2, cardY + 210);
+
+    // Typing state logic
+    let typed = '';
+    let sendPulse = 0;
+    let bsPressed = false;
+    let activeKey = '';
+    let ghostSuanLe = 0;
+
+    if (localT < 0.7) {
+      typed = '';
+    } else if (localT < 1.35) {
+      typed = '在';
+      activeKey = 'Z';
+    } else if (localT < 3.4) {
+      typed = '在吗';
+      if (localT < 1.8) activeKey = 'M';
+      sendPulse = 0.5 + 0.5 * Math.sin((localT - 1.5) * 8);
+    } else if (localT < 4.1) {
+      typed = '在';
+      bsPressed = true;
+    } else if (localT < 5.0) {
+      typed = '';
+      bsPressed = localT < 4.5;
+    } else {
+      typed = '';
+      ghostSuanLe = clamp((localT - 5.0) / 0.8, 0, 1) * (1 - clamp((localT - 6.8) / 0.7, 0, 1));
+    }
+
+    // Input bar inside card
+    const barY = cardY + 340;
+    fillRoundRect(c, cardX + 36, barY, cardW - 72, 128, 22, '#101218');
+    strokeRoundRect(c, cardX + 36, barY, cardW - 72, 128, 22, 'rgba(229,169,93,0.35)', 2);
+
+    // Input text & blinking cursor
+    c.save();
+    c.font = `600 44px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    const textX = cardX + 68;
+    const textY = barY + 64;
+    if (typed) {
+      c.fillStyle = PAL.cream;
+      c.fillText(typed, textX, textY);
+    } else if (ghostSuanLe > 0.02) {
+      c.fillStyle = `rgba(234, 226, 211, ${ghostSuanLe * 0.42})`;
+      c.fillText('算了...', textX, textY);
+    } else {
+      c.fillStyle = 'rgba(123, 130, 148, 0.45)';
+      c.fillText('发消息...', textX, textY);
+    }
+    const tw = typed ? c.measureText(typed).width : 0;
+    const blink = Math.sin(localT * 9) > -0.2 ? 1 : 0;
+    if (blink && ghostSuanLe < 0.05) {
+      c.fillStyle = PAL.amber;
+      c.fillRect(textX + tw + 6, textY - 26, 4, 52);
+    }
+    c.restore();
+
+    // Send Button
+    const btnW = 154, btnH = 80;
+    const btnX = cardX + cardW - 36 - btnW - 22;
+    const btnY = barY + 24;
+    const hasText = typed.length > 0;
+    const btnBg = hasText ? PAL.wxGreen : '#262A35';
+    fillRoundRect(c, btnX, btnY, btnW, btnH, 14, btnBg);
+    if (sendPulse > 0.1) {
+      strokeRoundRect(c, btnX - 6 * sendPulse, btnY - 6 * sendPulse, btnW + 12 * sendPulse, btnH + 12 * sendPulse, 18, `rgba(149, 236, 105, ${sendPulse * 0.7})`, 3);
+    }
+    c.fillStyle = hasText ? PAL.ink : PAL.muted;
+    c.font = `700 32px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('发送', btnX + btnW / 2, btnY + btnH / 2 + 1);
+
+    // Tactile Dark Keyboard Grid below input bar
+    const kbY = barY + 168;
+    const rows = [
+      ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+      ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '⌫']
+    ];
+    rows.forEach((row, rIdx) => {
+      const keyW = 72;
+      const gap = 10;
+      const totalW = row.length * keyW + (row.length - 1) * gap;
+      let startX = W / 2 - totalW / 2;
+      const y = kbY + rIdx * 102;
+      row.forEach((k) => {
+        const isBS = k === '⌫';
+        const kw = isBS ? 96 : keyW;
+        const pressed = (k === activeKey) || (isBS && bsPressed);
+        const ky = pressed ? y + 5 : y;
+        fillRoundRect(c, startX, ky, kw, 84, 12, pressed ? (isBS ? PAL.wineBright : PAL.amber) : (isBS ? '#2B2228' : '#252934'));
+        c.fillStyle = pressed ? PAL.ink : PAL.cream;
+        c.font = `700 30px ${MONO_FONT}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(k, startX + kw / 2, ky + 42);
+        startX += kw + gap;
+      });
+    });
+
+    // Bottom spacebar row
+    const spaceY = kbY + 3 * 102;
+    fillRoundRect(c, cardX + 200, spaceY, cardW - 400, 80, 12, '#252934');
+    c.fillStyle = PAL.muted;
+    c.font = `500 24px ${CJK_FONT}`;
+    c.fillText('中文键盘', W / 2, spaceY + 42);
+
+    // Finger touch indicator hovering over send -> moving to backspace
+    if (localT > 1.7 && localT < 5.0) {
+      const moveP = easeInOutCubic((localT - 2.6) / 0.8);
+      const fx = lerp(btnX + btnW / 2, 828, moveP);
+      const fy = lerp(btnY + btnH / 2, kbY + 2 * 102 + 42, moveP);
+      c.save();
+      c.beginPath();
+      c.arc(fx, fy, 42, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(229, 169, 93, 0.16)';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(229, 169, 93, 0.72)';
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // Scene 2 (7.5-15.0s): Volumetric Heavy Stone Crushing a Tiny Green Bubble
+  function renderScene2(c, localT, dur) {
+    drawBackground(c, 920, 0.14);
+
+    // Impact drop timing
+    const dropP = easeOutCubic(clamp((localT - 0.8) / 0.6, 0, 1));
+    const impactT = clamp(localT - 1.4, 0, 10);
+    const shake = impactT > 0 && impactT < 0.45 ? Math.sin(impactT * 60) * (1 - impactT / 0.45) * 14 : 0;
+
+    c.save();
+    c.translate(shake * 0.4, shake);
+
+    // Cold silence ripples from 3.5s
+    if (localT > 3.2) {
+      for (let i = 0; i < 3; i++) {
+        const rp = ((localT - 3.2 + i * 0.9) % 2.7) / 2.7;
+        c.beginPath();
+        c.ellipse(W / 2, 1170, 180 + rp * 340, 42 + rp * 75, 0, 0, Math.PI * 2);
+        c.strokeStyle = `rgba(123, 130, 148, ${(1 - rp) * 0.38})`;
+        c.lineWidth = 2.5;
+        c.stroke();
+      }
+    }
+
+    // Platform pedestal
+    fillRoundRect(c, 220, 1140, 640, 26, 13, '#232733');
+
+    // Squashed green bubble underneath
+    const squash = dropP * 0.36;
+    c.save();
+    c.translate(W / 2, 1085);
+    c.scale(1 + squash * 0.35, 1 - squash);
+    drawWeChatBubble(c, -135, -52, 270, 104, '在吗？', true, true, 42);
+    c.restore();
+
+    // Heavy faceted basalt/amber stone dropping from above
+    const stoneY = lerp(240, 825, dropP);
+    c.save();
+    c.translate(W / 2, stoneY);
+    // Stone polygon with 3D lighting facets
+    const pts = [
+      [-185, -135], [40, -180], [195, -90],
+      [215, 110], [85, 200], [-145, 185], [-220, 35]
+    ];
+    c.beginPath();
+    pts.forEach((p, idx) => idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+    c.closePath();
+    c.fillStyle = '#262932';
+    c.fill();
+
+    // Top lit facet
+    c.beginPath();
+    c.moveTo(-185, -135);
+    c.lineTo(40, -180);
+    c.lineTo(195, -90);
+    c.lineTo(10, -20);
+    c.closePath();
+    c.fillStyle = '#383C49';
+    c.fill();
+
+    // Right warm amber rim facet
+    c.beginPath();
+    c.moveTo(195, -90);
+    c.lineTo(215, 110);
+    c.lineTo(85, 200);
+    c.lineTo(10, -20);
+    c.closePath();
+    c.fillStyle = '#1B1D24';
+    c.fill();
+
+    // Amber crack veins radiating from bottom impact
+    if (localT > 1.4) {
+      const crackA = clamp((localT - 1.4) / 0.8, 0, 1);
+      c.strokeStyle = `rgba(229, 169, 93, ${crackA * 0.85})`;
+      c.lineWidth = 3.5;
+      c.beginPath();
+      c.moveTo(-20, 185); c.lineTo(-10, 95); c.lineTo(35, 35);
+      c.moveTo(-10, 95); c.lineTo(-85, 50);
+      c.stroke();
+    }
+
+    // Engraved weight label on rock
+    c.fillStyle = 'rgba(234, 226, 211, 0.5)';
+    c.font = `700 32px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('未知的沉默 · 999 KG', 0, -48);
+    c.restore();
+
+    // Top editorial headline
+    c.fillStyle = PAL.cream;
+    c.font = `800 54px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('两个字，千斤重', W / 2, 320);
+
+    c.restore();
+  }
+
+  // Scene 3 (15.0-22.5s): Diagonal Split Screen — Calm Box vs Brain Theater Popups
+  function renderScene3(c, localT, dur) {
+    drawBackground(c, 500, 0.12);
+
+    // Top half: cold calm phone screen
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(W, 0);
+    c.lineTo(W, 690);
+    c.lineTo(0, 870);
+    c.closePath();
+    c.fillStyle = '#14171F';
+    c.fill();
+    c.clip();
+
+    c.fillStyle = PAL.muted;
+    c.font = `600 28px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('【 现实画面：0 秒发出 】', W / 2, 260);
+    drawWeChatBubble(c, 370, 340, 340, 100, '在吗...', true, true, 38);
+    c.restore();
+
+    // Bottom half: wine-tinted overthinking theater
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 870);
+    c.lineTo(W, 690);
+    c.lineTo(W, H);
+    c.lineTo(0, H);
+    c.closePath();
+    c.fillStyle = '#231318';
+    c.fill();
+    c.clip();
+
+    // Diagonal glowing divider line
+    c.strokeStyle = PAL.amber;
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(0, 870);
+    c.lineTo(W, 690);
+    c.stroke();
+
+    // Stamp header
+    const titlePop = easeOutBack(clamp(localT / 0.6, 0, 1));
+    c.save();
+    c.translate(W / 2, 910);
+    c.scale(titlePop, titlePop);
+    fillRoundRect(c, -210, -42, 420, 84, 16, PAL.wine);
+    strokeRoundRect(c, -210, -42, 420, 84, 16, PAL.amber, 2.5);
+    c.fillStyle = PAL.cream;
+    c.font = `800 38px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('大脑戏台：预期拒绝', 0, 2);
+    c.restore();
+
+    // 3 Simulated worst-case popup cards
+    const cards = [
+      { t: 1.5, x: 110, y: 1030, rot: -5, title: '对方回复：', msg: '“？”', badge: '冷漠敷衍' },
+      { t: 3.1, x: 460, y: 1150, rot: 4,  title: '3 小时后：', msg: '“刚看到，啥事”', badge: '社交压迫' },
+      { t: 4.7, x: 160, y: 1310, rot: -2, title: '24 小时后：', msg: '（屏幕彻底熄灭）', badge: '石沉大海' }
+    ];
+    cards.forEach((card) => {
+      if (localT < card.t) return;
+      const sp = easeOutBack(clamp((localT - card.t) / 0.45, 0, 1));
+      c.save();
+      c.translate(card.x + 250, card.y + 85);
+      c.rotate((card.rot * Math.PI) / 180);
+      c.scale(sp, sp);
+      drawSoftShadowRect(c, -250, -85, 500, 170, 22, 0, 14, 0.45);
+      fillRoundRect(c, -250, -85, 500, 170, 22, '#1A1C24');
+      strokeRoundRect(c, -250, -85, 500, 170, 22, PAL.wineBright, 2.5);
+
+      c.fillStyle = PAL.amber;
+      c.font = `600 24px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.fillText(card.title, -215, -35);
+
+      c.fillStyle = PAL.cream;
+      c.font = `700 38px ${CJK_FONT}`;
+      c.fillText(card.msg, -215, 28);
+
+      fillRoundRect(c, 95, -52, 130, 42, 10, 'rgba(199, 64, 78, 0.25)');
+      c.fillStyle = '#FF8A94';
+      c.font = `700 22px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.fillText(card.badge, 160, -24);
+      c.restore();
+    });
+    c.restore();
+  }
+
+  // Scene 4 (22.5-29.5s): Inverted Warm Cream Poster — "在吗" Blank Check Trap
+  function renderScene4(c, localT, dur) {
+    // Inverted warm paper background
+    c.fillStyle = PAL.cream;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle editorial border frame
+    strokeRoundRect(c, 52, 180, W - 104, 1340, 8, 'rgba(20,22,28,0.2)', 2);
+
+    // Giant Stamp "在吗？" slamming down
+    const slam = easeOutBack(clamp(localT / 0.45, 0, 1));
+    c.save();
+    c.translate(W / 2, 390);
+    c.scale(slam, slam);
+    c.fillStyle = PAL.ink;
+    c.font = `900 165px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('在吗？', 0, 0);
+    c.restore();
+
+    if (localT > 0.7) {
+      drawStamp(c, 810, 320, '社交陷阱', PAL.wine, 12, easeOutBack(clamp((localT - 0.7) / 0.35, 0, 1)), 210, 74);
+    }
+
+    // Blank Check Illustration
+    const chkP = easeOutCubic(clamp((localT - 1.5) / 0.7, 0, 1));
+    c.save();
+    c.globalAlpha = chkP;
+    const cx = 110, cy = 570, cw = W - 220, ch = 390;
+    drawSoftShadowRect(c, cx, cy, cw, ch, 16, 0, 18, 0.22);
+    fillRoundRect(c, cx, cy, cw, ch, 16, '#F7F2E7');
+    strokeRoundRect(c, cx, cy, cw, ch, 16, PAL.ink, 4);
+    strokeRoundRect(c, cx + 14, cy + 14, cw - 28, ch - 28, 10, 'rgba(20,22,28,0.25)', 1.5);
+
+    c.fillStyle = PAL.wine;
+    c.font = `700 28px ${MONO_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('BLANK CHECK · NO. 0000', cx + 44, cy + 68);
+
+    c.fillStyle = PAL.ink;
+    c.font = `700 34px ${CJK_FONT}`;
+    c.fillText('事由 / 情绪代价：', cx + 44, cy + 165);
+
+    // Blank dashed line
+    c.strokeStyle = PAL.ink;
+    c.lineWidth = 3;
+    c.setLineDash([12, 10]);
+    c.beginPath();
+    c.moveTo(cx + 330, cy + 175);
+    c.lineTo(cx + cw - 50, cy + 175);
+    c.stroke();
+    c.setLineDash([]);
+
+    c.fillStyle = PAL.wine;
+    c.font = `800 58px ${MONO_FONT}`;
+    c.fillText('¥ ??????', cx + 380, cy + 145);
+
+    c.fillStyle = 'rgba(20,22,28,0.65)';
+    c.font = `600 28px ${CJK_FONT}`;
+    c.fillText('不知道对方要借钱、倾诉，还是突然告别', cx + 44, cy + 285);
+    c.restore();
+
+    // Two opposing pressure gauges below
+    const gP = easeOutCubic(clamp((localT - 3.6) / 1.0, 0, 1));
+    const meters = [
+      { x: 110, label: '发的人：心虚试探', val: 0.78 * gP, col: PAL.amber },
+      { x: 560, label: '接的人：压力山大', val: 0.92 * gP, col: PAL.wine }
+    ];
+    meters.forEach((m) => {
+      fillRoundRect(c, m.x, 1070, 410, 210, 20, '#E2D6C1');
+      strokeRoundRect(c, m.x, 1070, 410, 210, 20, 'rgba(20,22,28,0.25)', 2);
+      c.fillStyle = PAL.ink;
+      c.font = `700 32px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.fillText(m.label, m.x + 28, 1135);
+      // Progress bar
+      fillRoundRect(c, m.x + 28, 1185, 354, 42, 10, 'rgba(20,22,28,0.12)');
+      fillRoundRect(c, m.x + 28, 1185, 354 * m.val, 42, 10, m.col);
+    });
+  }
+
+  // Scene 5 (29.5-37.0s): Tilted Diary Card — Chat Log from Months Ago
+  function renderScene5(c, localT, dur) {
+    drawBackground(c, 850, 0.15);
+
+    const cardSlide = easeOutCubic(clamp(localT / 0.7, 0, 1));
+    const cardY = lerp(1200, 820, cardSlide);
+
+    c.save();
+    c.translate(W / 2, cardY);
+    c.rotate((-3.5 * Math.PI) / 180);
+
+    // Cream Polaroid / Diary Sheet
+    const cw = 800, ch = 960;
+    drawSoftShadowRect(c, -cw / 2, -ch / 2, cw, ch, 20, 12, 24, 0.55);
+    fillRoundRect(c, -cw / 2, -ch / 2, cw, ch, 20, '#EFE6D5');
+    strokeRoundRect(c, -cw / 2, -ch / 2, cw, ch, 20, '#C7B89E', 2);
+
+    // Metallic Paperclip at top left
+    c.strokeStyle = '#9BA2B0';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(-260, -ch / 2 - 28);
+    c.lineTo(-260, -ch / 2 + 65);
+    c.arc(-238, -ch / 2 + 65, 22, Math.PI, 0, true);
+    c.lineTo(-216, -ch / 2 - 12);
+    c.stroke();
+
+    // Card header
+    c.fillStyle = PAL.ink;
+    c.font = `800 36px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('聊天记录档案', -330, -370);
+
+    // Timestamp highlight
+    c.fillStyle = PAL.wine;
+    c.font = `700 34px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('2026年 07月 12日', 0, -245);
+
+    // Hand-drawn wine-red circle animation around date
+    if (localT > 2.2) {
+      const circP = easeOutCubic(clamp((localT - 2.2) / 0.9, 0, 1));
+      c.save();
+      c.strokeStyle = PAL.wineBright;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.ellipse(0, -252, 200, 46, -0.04, 0, Math.PI * 2 * circP);
+      c.stroke();
+      c.restore();
+    }
+
+    // Old faded bubbles
+    fillRoundRect(c, -310, -135, 360, 86, 16, '#D9CEBA');
+    c.fillStyle = '#4E4A43';
+    c.font = `600 30px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('改天一起吃饭呀！', -275, -84);
+
+    fillRoundRect(c, -50, -10, 360, 86, 16, '#C4DEC0');
+    c.fillStyle = '#2B3E28';
+    c.fillText('好呀，下次一定～', -15, 41);
+
+    // Divider dashed gap
+    c.strokeStyle = 'rgba(20,22,28,0.22)';
+    c.setLineDash([10, 10]);
+    c.beginPath();
+    c.moveTo(-320, 155);
+    c.lineTo(320, 155);
+    c.stroke();
+    c.setLineDash([]);
+
+    c.fillStyle = '#7E7669';
+    c.font = `600 28px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('…… 此后再无交集 ……', 0, 230);
+
+    // Stamp "太打扰"
+    if (localT > 4.6) {
+      const sp = easeOutBack(clamp((localT - 4.6) / 0.4, 0, 1));
+      drawStamp(c, 160, 340, '太打扰了', PAL.wine, -12, sp, 240, 86);
+    }
+
+    c.restore();
+  }
+
+  // Scene 6 (37.0-45.0s): Top/Bottom Split — Empty Chat vs Moments Feed Fresh Like
+  function renderScene6(c, localT, dur) {
+    drawBackground(c, 950, 0.14);
+
+    // TOP PANEL: Empty Chat
+    const topX = 80, topY = 210, topW = W - 160, topH = 380;
+    fillRoundRect(c, topX, topY, topW, topH, 28, '#171920');
+    strokeRoundRect(c, topX, topY, topW, topH, 28, PAL.line, 2);
+
+    c.fillStyle = PAL.muted;
+    c.font = `600 26px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('聊天列表 · 置顶已取消', topX + 36, topY + 62);
+
+    fillRoundRect(c, topX + 36, topY + 115, topW - 72, 190, 18, '#12141A');
+    c.fillStyle = '#4A5060';
+    c.font = `600 34px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('“ 他是不是在忙？ ”', W / 2, topY + 215);
+
+    // Divider Badge
+    fillRoundRect(c, W / 2 - 120, 622, 240, 56, 28, PAL.wine);
+    c.fillStyle = PAL.cream;
+    c.font = `700 26px ${CJK_FONT}`;
+    c.fillText('转头刷朋友圈', W / 2, 658);
+
+    // BOTTOM PANEL: Moments Feed Card sliding up
+    const feedSlide = easeOutCubic(clamp((localT - 0.8) / 0.7, 0, 1));
+    const botX = 80, botY = lerp(1200, 715, feedSlide), botW = W - 160, botH = 740;
+    drawSoftShadowRect(c, botX, botY, botW, botH, 28, 0, 20, 0.45);
+    fillRoundRect(c, botX, botY, botW, botH, 28, '#1B1E28');
+    strokeRoundRect(c, botX, botY, botW, botH, 28, 'rgba(229,169,93,0.32)', 2);
+
+    // Avatar + Name
+    fillRoundRect(c, botX + 44, botY + 52, 86, 86, 14, PAL.amber);
+    c.fillStyle = PAL.ink;
+    c.font = `800 36px ${CJK_FONT}`;
+    c.fillText('TA', botX + 87, botY + 105);
+
+    c.fillStyle = PAL.cream;
+    c.font = `700 34px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('那个你想联系的人', botX + 156, botY + 86);
+    c.fillStyle = PAL.amber;
+    c.font = `600 24px ${CJK_FONT}`;
+    c.fillText('5 分钟前 · 刚刚活跃', botX + 156, botY + 128);
+
+    // Photo frame inside Moments
+    fillRoundRect(c, botX + 44, botY + 170, botW - 88, 300, 18, '#262B38');
+    // Minimal coffee night scene inside photo
+    c.fillStyle = 'rgba(229,169,93,0.18)';
+    c.beginPath();
+    c.arc(botX + 240, botY + 320, 90, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = PAL.creamWarm;
+    c.font = `600 32px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('“ 夜宵真香 🌙 ”', W / 2, botY + 325);
+
+    // Like notification strip popping red heart
+    const likeP = easeOutBack(clamp((localT - 2.3) / 0.5, 0, 1));
+    if (localT > 2.3) {
+      fillRoundRect(c, botX + 44, botY + 510, botW - 88, 165, 16, '#14161D');
+      strokeRoundRect(c, botX + 44, botY + 510, botW - 88, 165, 16, PAL.wineBright, 2);
+
+      c.save();
+      c.translate(botX + 106, botY + 592);
+      c.scale(likeP, likeP);
+      // Heart shape
+      c.fillStyle = PAL.wineBright;
+      c.beginPath();
+      c.moveTo(0, 18);
+      c.bezierCurveTo(-28, -4, -34, -28, -14, -32);
+      c.bezierCurveTo(-2, -34, 0, -20, 0, -16);
+      c.bezierCurveTo(0, -20, 2, -34, 14, -32);
+      c.bezierCurveTo(34, -28, 28, -4, 0, 18);
+      c.fill();
+      c.restore();
+
+      c.fillStyle = PAL.cream;
+      c.font = `700 32px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.fillText('TA 刚刚给共同好友点了赞', botX + 158, botY + 576);
+      c.fillStyle = PAL.muted;
+      c.font = `500 26px ${CJK_FONT}`;
+      c.fillText('原来不是没空，只是不想回你', botX + 158, botY + 628);
+    }
+  }
+
+  // Scene 7 (45.0-53.0s): Midnight Lockscreen Glow + "对方正在输入..." Flickering Out
+  function renderScene7(c, localT, dur) {
+    // Deepest night vignette
+    const dimOut = 1 - clamp((localT - 5.6) / 1.8, 0, 0.55);
+    drawBackground(c, 740, 0.12 * dimOut);
+
+    const phoneX = 145, phoneY = 230, phoneW = W - 290, phoneH = 1230;
+    drawSoftShadowRect(c, phoneX, phoneY, phoneW, phoneH, 54, 0, 28, 0.7);
+    fillRoundRect(c, phoneX, phoneY, phoneW, phoneH, 54, '#0C0D12');
+    strokeRoundRect(c, phoneX, phoneY, phoneW, phoneH, 54, `rgba(229, 169, 93, ${0.4 * dimOut})`, 4);
+
+    // Top speaker notch
+    fillRoundRect(c, W / 2 - 90, phoneY + 26, 180, 26, 13, '#1C1F28');
+
+    // Top chat status bar inside phone
+    fillRoundRect(c, phoneX + 24, phoneY + 86, phoneW - 48, 120, 22, '#161922');
+
+    // Flickering "对方正在输入..." between 2.2s and 5.3s
+    const isTypingWindow = localT >= 2.2 && localT <= 5.3;
+    const flickerOff = (localT > 3.8 && localT < 4.15);
+    const showTyping = isTypingWindow && !flickerOff;
+
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    if (showTyping) {
+      c.fillStyle = PAL.wxGreen;
+      c.font = `700 36px ${CJK_FONT}`;
+      const dots = '.'.repeat(1 + (Math.floor((localT - 2.2) * 4) % 3));
+      c.fillText(`对方正在输入${dots}`, W / 2, phoneY + 146);
+    } else {
+      c.fillStyle = PAL.cream;
+      c.font = `700 36px ${CJK_FONT}`;
+      c.fillText('那个未曾回复的人', W / 2, phoneY + 146);
+    }
+    c.restore();
+
+    // Big Midnight Clock & Glow inside screen
+    c.save();
+    c.globalAlpha = dimOut;
+    c.fillStyle = PAL.amberBright;
+    c.font = `800 132px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('02:17', W / 2, phoneY + 420);
+    c.fillStyle = PAL.muted;
+    c.font = `500 28px ${CJK_FONT}`;
+    c.fillText(showTyping ? '心跳加速中...' : (localT > 5.3 ? '屏幕恢复一片寂静' : '等待一条不会响的提示音'), W / 2, phoneY + 510);
+
+    // Subtle heartbeat waveform line
+    c.beginPath();
+    const waveY = phoneY + 730;
+    for (let x = phoneX + 60; x <= phoneX + phoneW - 60; x += 6) {
+      const nx = (x - (phoneX + 60)) / (phoneW - 120);
+      const amp = showTyping ? 62 : 10;
+      const peak = Math.exp(-Math.pow((nx - 0.5) * 7, 2)) * Math.sin((nx * 24 - localT * 10)) * amp;
+      const py = waveY + peak;
+      if (x === phoneX + 60) c.moveTo(x, py);
+      else c.lineTo(x, py);
+    }
+    c.strokeStyle = showTyping ? PAL.wxGreen : (localT > 5.3 ? '#3A3E4C' : PAL.amber);
+    c.lineWidth = 4;
+    c.stroke();
+
+    // Bottom notification pill
+    if (localT > 5.3) {
+      fillRoundRect(c, phoneX + 70, phoneY + 950, phoneW - 140, 120, 24, 'rgba(140, 36, 48, 0.25)');
+      strokeRoundRect(c, phoneX + 70, phoneY + 950, phoneW - 140, 120, 24, PAL.wineBright, 2);
+      c.fillStyle = PAL.cream;
+      c.font = `700 32px ${CJK_FONT}`;
+      c.fillText('三秒幻觉 · 彻夜失眠', W / 2, phoneY + 1018);
+    }
+    c.restore();
+  }
+
+  // Scene 8 (53.0-60.0s): Volumetric 3D Mechanical Backspace Keycap -> Defense Shield
+  function renderScene8(c, localT, dur) {
+    drawBackground(c, 820, 0.16);
+
+    const pressCycle = Math.sin(clamp(localT, 0, 2.5) * 5) > 0.3 && localT < 2.5 ? 16 : 0;
+    const shieldMorph = easeInOutCubic(clamp((localT - 2.3) / 0.9, 0, 1));
+
+    // Incoming red rejection arrows blocked by shield
+    if (localT > 2.6) {
+      const arrProgress = clamp((localT - 2.6) / 1.0, 0, 1);
+      const arrows = [-1, 1];
+      arrows.forEach((dir) => {
+        const ax = W / 2 + dir * lerp(480, 240, arrProgress);
+        const ay = 640 + (dir > 0 ? -40 : 40);
+        c.save();
+        c.translate(ax, ay);
+        c.strokeStyle = PAL.wineBright;
+        c.lineWidth = 8;
+        c.beginPath();
+        c.moveTo(dir * 120, 0);
+        c.lineTo(0, 0);
+        c.lineTo(dir * 26, -20);
+        c.moveTo(0, 0);
+        c.lineTo(dir * 26, 20);
+        c.stroke();
+        c.restore();
+      });
+    }
+
+    // Center 3D Keycap / Shield
+    c.save();
+    c.translate(W / 2, 760 + pressCycle);
+
+    // Shield halo ring when morphed
+    if (shieldMorph > 0.05) {
+      c.beginPath();
+      c.arc(0, 0, 260 * shieldMorph + 80, 0, Math.PI * 2);
+      c.strokeStyle = `rgba(229, 169, 93, ${shieldMorph * 0.45})`;
+      c.lineWidth = 4;
+      c.stroke();
+    }
+
+    // 3D Keycap Base Bevel
+    const kw = lerp(420, 390, shieldMorph);
+    const kh = lerp(260, 440, shieldMorph);
+    drawSoftShadowRect(c, -kw / 2, -kh / 2 + 24, kw, kh, 38, 0, 26, 0.55);
+    fillRoundRect(c, -kw / 2, -kh / 2 + 24, kw, kh, 38, '#1E2029');
+    strokeRoundRect(c, -kw / 2, -kh / 2 + 24, kw, kh, 38, PAL.amber, 3);
+
+    // Keycap Top Face
+    fillRoundRect(c, -kw / 2 + 22, -kh / 2 - 12, kw - 44, kh - 28, 28, '#2C303D');
+    strokeRoundRect(c, -kw / 2 + 22, -kh / 2 - 12, kw - 44, kh - 28, 28, 'rgba(234,226,211,0.22)', 2);
+
+    c.fillStyle = PAL.amberBright;
+    c.font = `800 58px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('⌫ 退格', 0, -kh * 0.14);
+
+    c.fillStyle = PAL.cream;
+    c.font = `700 32px ${CJK_FONT}`;
+    c.fillText(localT > 2.8 ? '防御机制已开启' : 'BACKSPACE', 0, kh * 0.16);
+    c.restore();
+
+    // Stamp "保住体面"
+    if (localT > 4.6) {
+      const sp = easeOutBack(clamp((localT - 4.6) / 0.4, 0, 1));
+      drawStamp(c, W / 2, 1210, '保住体面', PAL.amber, -6, sp, 260, 90);
+    }
+  }
+
+  // Scene 9 (60.0-67.5s): Tilted Journal Pocket — Folding "算了" Note Inside
+  function renderScene9(c, localT, dur) {
+    drawBackground(c, 860, 0.15);
+
+    const fold1 = easeInOutCubic(clamp((localT - 1.4) / 1.2, 0, 1));
+    const slideIn = easeInOutCubic(clamp((localT - 3.6) / 1.4, 0, 1));
+
+    // Dark Wine Leather Journal Pocket (bottom layer)
+    const pW = 680, pH = 440;
+    const pX = W / 2 - pW / 2;
+    const pY = 890;
+
+    // Back wall of pocket
+    fillRoundRect(c, pX, pY - 30, pW, pH, 28, '#4F151D');
+
+    // Origami Paper Note sliding down into pocket
+    const noteY = lerp(580, 960, slideIn);
+    const noteH = lerp(420, 210, fold1);
+    const noteW = lerp(520, 440, fold1 * 0.5);
+
+    c.save();
+    c.translate(W / 2, noteY);
+    c.rotate((-2.5 * Math.PI) / 180);
+    drawSoftShadowRect(c, -noteW / 2, -noteH / 2, noteW, noteH, 12, 0, 14, 0.35);
+    fillRoundRect(c, -noteW / 2, -noteH / 2, noteW, noteH, 12, '#EFE6D4');
+    // Crease line shadow
+    if (fold1 > 0.05) {
+      fillRoundRect(c, -noteW / 2, -6, noteW, 12, 0, 'rgba(20,22,28,0.12)');
+    }
+    c.fillStyle = PAL.ink;
+    c.font = `800 ${lerp(84, 52, fold1)}px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.globalAlpha = 1 - slideIn * 0.65;
+    c.fillText('算了', 0, 0);
+    c.restore();
+
+    // Front flap of Wine Leather Pocket (covers bottom of note)
+    drawSoftShadowRect(c, pX, pY, pW, pH, 28, 0, 24, 0.55);
+    fillRoundRect(c, pX, pY, pW, pH, 28, PAL.wine);
+    // Stitched border
+    c.save();
+    c.setLineDash([12, 10]);
+    strokeRoundRect(c, pX + 20, pY + 20, pW - 40, pH - 40, 20, 'rgba(229, 169, 93, 0.55)', 2.5);
+    c.restore();
+
+    // Brass label on pocket
+    fillRoundRect(c, W / 2 - 180, pY + 170, 360, 86, 14, '#1C1416');
+    strokeRoundRect(c, W / 2 - 180, pY + 170, 360, 86, 14, PAL.amber, 2);
+    c.fillStyle = PAL.amberBright;
+    c.font = `700 32px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('未寄出的心事收纳袋', W / 2, pY + 215);
+
+    // Top subtle caption
+    c.fillStyle = PAL.creamWarm;
+    c.font = `600 36px ${CJK_FONT}`;
+    c.fillText('把委屈折好，独自消化', W / 2, 310);
+  }
+
+  // Scene 10 (67.5-75.5s): Interactive Comparison Card — Slash "在吗", Slide in Direct Message
+  function renderScene10(c, localT, dur) {
+    drawBackground(c, 800, 0.18);
+
+    // TOP CARD: Old "在吗" crossed out
+    const oldX = 110, oldY = 260, oldW = W - 220, oldH = 290;
+    drawSoftShadowRect(c, oldX, oldY, oldW, oldH, 28, 0, 16, 0.45);
+    fillRoundRect(c, oldX, oldY, oldW, oldH, 28, '#1A1C24');
+    strokeRoundRect(c, oldX, oldY, oldW, oldH, 28, 'rgba(199,64,78,0.45)', 2);
+
+    c.fillStyle = PAL.muted;
+    c.font = `600 26px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('内耗沟通方式：', oldX + 44, oldY + 66);
+    drawWeChatBubble(c, oldX + 510, oldY + 115, 250, 96, '在吗？', true, true, 38);
+
+    // Animated thick wine-red slash
+    const slashP = easeOutCubic(clamp((localT - 0.8) / 0.7, 0, 1));
+    if (localT > 0.8) {
+      c.save();
+      c.strokeStyle = PAL.wineBright;
+      c.lineWidth = 14;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(oldX + 460, oldY + 100);
+      c.lineTo(oldX + 460 + 340 * slashP, oldY + 100 + 130 * slashP);
+      c.stroke();
+      c.restore();
+    }
+
+    // BOTTOM CARD: Healthy Direct Bubble sliding in
+    const newSlide = easeOutBack(clamp((localT - 2.1) / 0.75, 0, 1));
+    const newX = 110, newY = 640, newW = W - 220, newH = 660;
+    c.save();
+    c.translate(0, (1 - newSlide) * 180);
+    c.globalAlpha = clamp(newSlide, 0, 1);
+
+    drawSoftShadowRect(c, newX, newY, newW, newH, 32, 0, 22, 0.55);
+    fillRoundRect(c, newX, newY, newW, newH, 32, '#1B2028');
+    strokeRoundRect(c, newX, newY, newW, newH, 32, PAL.amber, 2.5);
+
+    c.fillStyle = PAL.amberBright;
+    c.font = `700 30px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('低内耗公式 = 直奔主题 + 留出余地', newX + 48, newY + 76);
+
+    // Green WeChat bubble with two lines
+    const bx = newX + 70, by = newY + 145, bw = newW - 140, bh = 210;
+    fillRoundRect(c, bx, by, bw, bh, 24, PAL.wxGreen);
+    c.fillStyle = PAL.ink;
+    c.font = `700 38px ${CJK_FONT}`;
+    c.fillText('周六有空一起喝杯咖啡吗？', bx + 40, by + 76);
+    c.fillStyle = '#255216';
+    c.font = `700 34px ${CJK_FONT}`;
+    c.fillText('没事不急，你忙完再回我就行～', bx + 40, by + 148);
+
+    // Two pill badges below
+    const tagP = easeOutBack(clamp((localT - 4.2) / 0.5, 0, 1));
+    if (localT > 4.2) {
+      c.save();
+      c.globalAlpha = tagP;
+      fillRoundRect(c, newX + 64, newY + 425, 340, 88, 44, 'rgba(229,169,93,0.16)');
+      strokeRoundRect(c, newX + 64, newY + 425, 340, 88, 44, PAL.amber, 2);
+      c.fillStyle = PAL.amberBright;
+      c.font = `700 30px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.fillText('① 事说在第一句', newX + 234, newY + 478);
+
+      fillRoundRect(c, newX + 450, newY + 425, 340, 88, 44, 'rgba(149,236,105,0.16)');
+      strokeRoundRect(c, newX + 450, newY + 425, 340, 88, 44, PAL.wxGreen, 2);
+      c.fillStyle = PAL.wxGreen;
+      c.fillText('② 有空再回卸负担', newX + 620, newY + 478);
+      c.restore();
+    }
+
+    c.restore();
+  }
+
+  // Scene 11 (75.5-83.0s): Inverted Editorial Poster — Scale of Reply Speed vs Self-Worth
+  function renderScene11(c, localT, dur) {
+    // Warm Amber-Cream Poster Background
+    c.fillStyle = '#EBDDC7';
+    c.fillRect(0, 0, W, H);
+
+    // Kinetic Top Headlines
+    const h1 = easeOutCubic(clamp(localT / 0.5, 0, 1));
+    c.save();
+    c.globalAlpha = h1;
+    c.fillStyle = PAL.ink;
+    c.font = `900 72px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('真正在乎你的人', W / 2, 280);
+    c.fillStyle = PAL.wine;
+    c.fillText('不怕你随时打扰', W / 2, 378);
+    c.restore();
+
+    // Brass Balance Scale Illustration
+    const tilt = Math.sin(clamp((localT - 1.2) / 1.5, 0, 1) * Math.PI * 0.5) * 0.18;
+    const pivotX = W / 2, pivotY = 740;
+
+    // Central brass pillar
+    fillRoundRect(c, pivotX - 14, pivotY, 28, 450, 10, '#2C2824');
+    fillRoundRect(c, pivotX - 150, pivotY + 430, 300, 36, 18, '#2C2824');
+
+    c.save();
+    c.translate(pivotX, pivotY);
+    c.rotate(-tilt); // Right side (Self-Worth) goes UP / stays higher in dignity
+
+    // Balance beam
+    fillRoundRect(c, -350, -12, 700, 24, 12, '#9C6D32');
+    c.beginPath();
+    c.arc(0, 0, 26, 0, Math.PI * 2);
+    c.fillStyle = PAL.ink;
+    c.fill();
+
+    // Left Pan: Stopwatch (Reply Speed)
+    c.save();
+    c.translate(-280, 12);
+    c.strokeStyle = '#5B5349';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, 0); c.lineTo(-65, 190);
+    c.moveTo(0, 0); c.lineTo(65, 190);
+    c.stroke();
+    fillRoundRect(c, -110, 190, 220, 22, 11, '#3A342E');
+    // Stopwatch circle
+    c.beginPath();
+    c.arc(0, 125, 62, 0, Math.PI * 2);
+    c.fillStyle = '#F7F2E8';
+    c.fill();
+    c.lineWidth = 5;
+    c.strokeStyle = PAL.ink;
+    c.stroke();
+    c.fillStyle = PAL.ink;
+    c.font = `700 26px ${MONO_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('回复速度', 0, 134);
+    c.restore();
+
+    // Right Pan: Glowing Amber Gem (Self Worth)
+    c.save();
+    c.translate(280, 12);
+    c.strokeStyle = '#5B5349';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, 0); c.lineTo(-65, 190);
+    c.moveTo(0, 0); c.lineTo(65, 190);
+    c.stroke();
+    fillRoundRect(c, -110, 190, 220, 22, 11, '#3A342E');
+    // Amber diamond
+    c.beginPath();
+    c.moveTo(0, 42);
+    c.lineTo(64, 108);
+    c.lineTo(0, 174);
+    c.lineTo(-64, 108);
+    c.closePath();
+    c.fillStyle = PAL.amber;
+    c.fill();
+    c.strokeStyle = PAL.ink;
+    c.lineWidth = 4;
+    c.stroke();
+    c.fillStyle = PAL.ink;
+    c.font = `800 26px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('自我价值', 0, 118);
+    c.restore();
+
+    c.restore();
+
+    // Bottom Stamp Motto
+    if (localT > 3.5) {
+      const mP = easeOutBack(clamp((localT - 3.5) / 0.5, 0, 1));
+      c.save();
+      c.translate(W / 2, 1360);
+      c.scale(mP, mP);
+      fillRoundRect(c, -360, -58, 720, 116, 20, PAL.ink);
+      c.fillStyle = PAL.amberBright;
+      c.font = `800 42px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('两者从不该画上等号', 0, 2);
+      c.restore();
+    }
+  }
+
+  // Scene 12 (83.0-90.0s): Cozy Midnight Desk, Phone Face-Down + Wax Seal Stamp Tail
+  function renderScene12(c, localT, dur) {
+    // Warm cozy overhead desk lamp ambiance
+    c.fillStyle = '#120F0E';
+    c.fillRect(0, 0, W, H);
+    const lamp = c.createRadialGradient(W / 2, 680, 40, W / 2, 760, 820);
+    lamp.addColorStop(0, 'rgba(229, 169, 93, 0.34)');
+    lamp.addColorStop(0.5, 'rgba(140, 36, 48, 0.14)');
+    lamp.addColorStop(1, 'rgba(15, 12, 11, 0)');
+    c.fillStyle = lamp;
+    c.fillRect(0, 0, W, H);
+
+    // Desk wood subtle lines
+    c.strokeStyle = 'rgba(229, 169, 93, 0.06)';
+    c.lineWidth = 2;
+    for (let y = 260; y < 1520; y += 70) {
+      c.beginPath();
+      c.moveTo(60, y);
+      c.lineTo(W - 60, y);
+      c.stroke();
+    }
+
+    // Diary notebook open on desk
+    const bookX = 130, bookY = 360, bookW = 820, bookH = 980;
+    drawSoftShadowRect(c, bookX, bookY, bookW, bookH, 24, 0, 24, 0.65);
+    fillRoundRect(c, bookX, bookY, bookW, bookH, 24, '#241D1B');
+    strokeRoundRect(c, bookX, bookY, bookW, bookH, 24, 'rgba(229,169,93,0.35)', 2.5);
+
+    // Cream diary page inside
+    fillRoundRect(c, bookX + 36, bookY + 36, bookW - 72, bookH - 72, 14, '#EAE0CF');
+
+    // Handcrafted Coaster & Warm Mug (Top Right of page)
+    c.save();
+    c.translate(760, 560);
+    c.beginPath();
+    c.arc(0, 0, 108, 0, Math.PI * 2);
+    c.fillStyle = '#3B2B25';
+    c.fill();
+    c.beginPath();
+    c.arc(0, 0, 86, 0, Math.PI * 2);
+    c.fillStyle = '#DFD2BC';
+    c.fill();
+    c.beginPath();
+    c.arc(0, 0, 68, 0, Math.PI * 2);
+    c.fillStyle = '#6A3E26';
+    c.fill();
+    // Rising soft steam curls
+    for (let s = 0; s < 3; s++) {
+      const sy = ((localT * 32 + s * 40) % 110);
+      const sa = 1 - sy / 110;
+      c.beginPath();
+      c.arc(-18 + s * 18 + Math.sin(localT * 2 + s) * 8, -20 - sy, 12, 0, Math.PI * 2);
+      c.fillStyle = `rgba(255, 250, 240, ${sa * 0.25})`;
+      c.fill();
+    }
+    c.restore();
+
+    // Phone placed FACE DOWN calmly on left side of desk
+    const phoneSlide = easeOutCubic(clamp(localT / 1.2, 0, 1));
+    c.save();
+    c.translate(390, lerp(1100, 820, phoneSlide));
+    c.rotate((-8 * Math.PI) / 180);
+    drawSoftShadowRect(c, -155, -280, 310, 560, 38, 8, 22, 0.45);
+    fillRoundRect(c, -155, -280, 310, 560, 38, '#1B1E26');
+    strokeRoundRect(c, -155, -280, 310, 560, 38, '#3B404E', 3);
+    // Camera island indicating face-down calm state
+    fillRoundRect(c, -125, -250, 105, 105, 24, '#111318');
+    c.beginPath();
+    c.arc(-96, -220, 16, 0, Math.PI * 2);
+    c.arc(-52, -176, 16, 0, Math.PI * 2);
+    c.fillStyle = '#2A2E3A';
+    c.fill();
+    c.fillStyle = 'rgba(229,169,93,0.45)';
+    c.font = `600 22px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('屏幕朝下 · 好好休息', 0, 40);
+    c.restore();
+
+    // Handwritten closing motto on diary
+    c.fillStyle = PAL.ink;
+    c.font = `800 44px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('别再彻夜内耗', 210, 1185);
+    c.fillStyle = PAL.wine;
+    c.font = `700 34px ${CJK_FONT}`;
+    c.fillText('祝你今夜好梦 · 晚安', 210, 1245);
+
+    // Final Wine-Red Wax Seal Stamp landing at 86.5s (localT = 3.5s)
+    if (localT >= 3.4) {
+      const sealP = easeOutBack(clamp((localT - 3.4) / 0.45, 0, 1));
+      c.save();
+      c.translate(765, 1175);
+      c.scale(sealP, sealP);
+      // Organic wax seal outer blob
+      c.beginPath();
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        const rad = 82 + ((a % 2 === 0) ? 7 : -4);
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (a === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fillStyle = PAL.wine;
+      c.fill();
+      c.beginPath();
+      c.arc(0, 0, 62, 0, Math.PI * 2);
+      c.strokeStyle = PAL.amber;
+      c.lineWidth = 3;
+      c.stroke();
+
+      c.fillStyle = PAL.amberBright;
+      c.font = `800 32px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('释怀', 0, -14);
+      c.font = `600 20px ${MONO_FONT}`;
+      c.fillText('02:18', 0, 24);
+      c.restore();
+    }
+  }
+
+  const SCENE_RENDERERS = [
+    renderScene1, renderScene2, renderScene3, renderScene4,
+    renderScene5, renderScene6, renderScene7, renderScene8,
+    renderScene9, renderScene10, renderScene11, renderScene12
+  ];
+
+  // =========================================================
+  // Transitions (Wipe / Zoom / Slide / Flash)
+  // =========================================================
+  function renderSceneWithIndex(idx, t) {
+    const s = SCENES[idx];
+    const localT = clamp(t - s.start, 0, s.end - s.start);
+    SCENE_RENDERERS[idx](ctx, localT, s.end - s.start);
+  }
+
+  function renderFrame(t) {
+    const time = clamp(t, 0, DURATION);
+
+    // Find active scene
+    let idx = SCENES.length - 1;
+    for (let i = 0; i < SCENES.length; i++) {
+      if (time < SCENES[i].end) {
+        idx = i;
+        break;
+      }
+    }
+    const curr = SCENES[idx];
+    const localT = time - curr.start;
+    const transDur = 0.42;
+
+    if (idx > 0 && localT < transDur) {
+      const p = easeInOutCubic(localT / transDur);
+      const tType = curr.trans;
+
+      if (tType === 'wipe') {
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        const edge = lerp(-320, W + 320, p);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(edge, 0);
+        ctx.lineTo(edge - 260, H);
+        ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.clip();
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+        // Diagonal Amber Sweep Bar
+        ctx.save();
+        ctx.strokeStyle = PAL.amber;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(edge, 0);
+        ctx.lineTo(edge - 260, H);
+        ctx.stroke();
+        ctx.restore();
+      } else if (tType === 'zoom') {
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        ctx.globalAlpha = p;
+        ctx.translate(W / 2, H / 2);
+        const sc = lerp(1.14, 1.0, p);
+        ctx.scale(sc, sc);
+        ctx.translate(-W / 2, -H / 2);
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+      } else if (tType === 'flash') {
+        if (p < 0.45) {
+          renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        } else {
+          renderSceneWithIndex(idx, time);
+        }
+        const flashA = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+        ctx.fillStyle = `rgba(244, 232, 210, ${clamp(flashA, 0, 1) * 0.85})`;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        // slide
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        ctx.translate(lerp(W, 0, p), 0);
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+      }
+    } else {
+      renderSceneWithIndex(idx, time);
+    }
+
+    const isLightPoster = (curr.id === 4 || curr.id === 11);
+    drawFilmOverlay(ctx, isLightPoster);
+    drawTopHUD(ctx, curr.id, curr.tag, time, isLightPoster);
+    drawSubtitle(ctx, time);
+
+    // Gentle fade to black in final 0.7s
+    if (time > DURATION - 0.7) {
+      const f = clamp((time - (DURATION - 0.7)) / 0.7, 0, 1);
+      ctx.fillStyle = `rgba(8, 9, 12, ${f * 0.88})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================
+  // Procedural BGM + Scene-Aligned Foley Audio (Deterministic)
+  // =========================================================
+  function generateTrackPCM(sampleRate = 44100) {
+    const totalSamples = Math.ceil(DURATION * sampleRate);
+    const pcm = new Float32Array(totalSamples);
+    const rng = createRNG(778899);
+
+    // Warm Late-Night Felt Piano Chord Progression (looped every 15s)
+    // Cmaj9 -> Am9 -> Fmaj9 -> G6
+    const chords = [
+      [130.81, 196.00, 246.94, 293.66, 329.63], // Cmaj9
+      [110.00, 164.81, 220.00, 246.94, 261.63], // Am9
+      [87.31,  130.81, 174.61, 220.00, 261.63], // Fmaj9
+      [98.00,  146.83, 196.00, 246.94, 329.63]  // G6
+    ];
+
+    const chordDur = 3.75;
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      const chordIdx = Math.floor(t / chordDur) % chords.length;
+      const localChordT = t % chordDur;
+      const freqs = chords[chordIdx];
+
+      // Pad/Piano envelope
+      const env = Math.min(1, localChordT / 0.08) * Math.exp(-localChordT * 0.42);
+      let sample = 0;
+      for (let k = 0; k < freqs.length; k++) {
+        const f = freqs[k];
+        sample += Math.sin(2 * Math.PI * f * t) * (k === 0 ? 0.24 : 0.11);
+        sample += Math.sin(2 * Math.PI * f * 2 * t) * 0.025 * Math.exp(-localChordT * 1.4);
+      }
+
+      // Soft warm vinyl crackle
+      const crackle = (rng() > 0.9965) ? (rng() - 0.5) * 0.06 : 0;
+      const hiss = (rng() - 0.5) * 0.004;
+
+      // Global fade in/out
+      const masterEnv = Math.min(1, t / 0.6) * Math.min(1, (DURATION - t) / 1.8);
+      pcm[i] = (sample * env * 0.34 + crackle + hiss) * masterEnv;
+    }
+
+    // Helper to mix deterministic Foley impulses
+    function addTap(startTime, freq, dur, amp, sweep = 0.5) {
+      const s0 = Math.floor(startTime * sampleRate);
+      const len = Math.floor(dur * sampleRate);
+      for (let j = 0; j < len && s0 + j < totalSamples; j++) {
+        if (s0 + j < 0) continue;
+        const dt = j / sampleRate;
+        const f = freq * (1 - sweep * (dt / dur));
+        const e = Math.exp(-dt / (dur * 0.25));
+        pcm[s0 + j] += (Math.sin(2 * Math.PI * f * dt) + (rng() - 0.5) * 0.25) * e * amp;
+      }
+    }
+
+    function addNoiseBurst(startTime, dur, amp) {
+      const s0 = Math.floor(startTime * sampleRate);
+      const len = Math.floor(dur * sampleRate);
+      let lp = 0;
+      for (let j = 0; j < len && s0 + j < totalSamples; j++) {
+        if (s0 + j < 0) continue;
+        const dt = j / sampleRate;
+        const e = Math.sin((dt / dur) * Math.PI);
+        lp = lp * 0.72 + (rng() - 0.5) * 0.28;
+        pcm[s0 + j] += lp * e * amp;
+      }
+    }
+
+    // S1 Foley: Typing "在" (0.72s), "吗" (1.36s), Backspacing (3.42s, 4.12s)
+    addTap(0.72, 920, 0.045, 0.24);
+    addTap(1.36, 980, 0.045, 0.24);
+    addTap(3.42, 620, 0.055, 0.26);
+    addTap(4.12, 580, 0.06, 0.26);
+
+    // S2 Foley: Heavy stone drop thud at 8.9s
+    addTap(8.90, 95, 0.38, 0.52, 0.65);
+
+    // S3 Foley: Brain theater notification ticks
+    addTap(16.5, 1320, 0.07, 0.16, 0.1);
+    addTap(18.1, 1180, 0.07, 0.16, 0.1);
+    addTap(19.7, 880, 0.09, 0.18, 0.2);
+
+    // S4 Foley: Paper stamp slam at 22.8s
+    addTap(22.8, 140, 0.22, 0.42, 0.6);
+
+    // S5 Foley: Paper card slide & pen circle scribble
+    addNoiseBurst(29.7, 0.28, 0.22);
+    addNoiseBurst(31.8, 0.45, 0.16);
+
+    // S6 Foley: Heart like pop at 39.3s
+    addTap(39.3, 740, 0.08, 0.22, -0.35);
+
+    // S7 Foley: Faint midnight phone vibration buzz at 47.2s
+    addTap(47.2, 155, 0.28, 0.22, 0.05);
+
+    // S8 Foley: Mechanical Backspace switch clacks
+    addTap(53.4, 520, 0.08, 0.32, 0.3);
+    addTap(54.2, 520, 0.08, 0.32, 0.3);
+    addTap(57.6, 180, 0.22, 0.34, 0.5);
+
+    // S9 Foley: Paper folding & sliding into leather pocket
+    addNoiseBurst(61.5, 0.35, 0.22);
+    addNoiseBurst(64.0, 0.42, 0.20);
+
+    // S10 Foley: Slash whoosh + bright WeChat send chime
+    addNoiseBurst(68.3, 0.22, 0.26);
+    addTap(69.8, 880, 0.14, 0.22, -0.3);
+    addTap(69.92, 1318, 0.20, 0.20, 0.0);
+
+    // S11 Foley: Editorial chime at 76.0s
+    addTap(76.0, 1046.5, 0.45, 0.20, 0.0);
+
+    // S12 Foley: Desk phone set down (83.6s) + Final wax seal stamp (86.4s)
+    addTap(83.6, 130, 0.18, 0.30, 0.5);
+    addTap(86.4, 110, 0.35, 0.48, 0.6);
+
+    // Soft Limiter via Math.tanh
+    for (let i = 0; i < totalSamples; i++) {
+      pcm[i] = Math.tanh(pcm[i] * 0.92);
+    }
+    return pcm;
+  }
+
+  // =========================================================
+  // Playback State, Web Audio Engine & Export Hooks
+  // =========================================================
+  let currentTime = 0;
+  let isPlaying = false;
+  let isMuted = false;
+  let isExportMode = false;
+  let lastRafTs = 0;
+  let rafId = null;
+
+  let audioCtx = null;
+  let audioBuffer = null;
+  let audioSource = null;
+  let gainNode = null;
+  let audioPlayStartCtxTime = 0;
+  let audioPlayOffset = 0;
+
+  const startOverlay = document.getElementById('startOverlay');
+  const playStartBtn = document.getElementById('playStartBtn');
+  const controlsEl = document.getElementById('controls');
+  const togglePlayBtn = document.getElementById('togglePlayBtn');
+  const scrubber = document.getElementById('scrubber');
+  const timeLabel = document.getElementById('timeLabel');
+  const muteBtn = document.getElementById('muteBtn');
+
+  function formatTime(sec) {
+    const s = Math.floor(clamp(sec, 0, DURATION));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    scrubber.value = currentTime.toFixed(2);
+    timeLabel.textContent = `${formatTime(currentTime)} / 01:30`;
+    togglePlayBtn.textContent = isPlaying ? '暂停' : '播放';
+    muteBtn.textContent = isMuted ? '静音' : '声音';
+  }
+
+  function ensureAudioInit() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = isMuted ? 0 : 1;
+      gainNode.connect(audioCtx.destination);
+
+      const pcm = generateTrackPCM(audioCtx.sampleRate);
+      audioBuffer = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);
+      audioBuffer.copyToChannel(pcm, 0);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function stopAudioSource() {
+    if (audioSource) {
+      try { audioSource.stop(); } catch (_) {}
+      audioSource.disconnect();
+      audioSource = null;
+    }
+  }
+
+  function startAudioAt(offsetSec) {
+    if (!audioCtx || !audioBuffer) return;
+    stopAudioSource();
+    audioSource = audioCtx.createBufferSource();
+    audioSource.buffer = audioBuffer;
+    audioSource.connect(gainNode);
+    audioPlayOffset = clamp(offsetSec, 0, DURATION - 0.05);
+    audioPlayStartCtxTime = audioCtx.currentTime;
+    audioSource.start(0, audioPlayOffset);
+  }
+
+  function play() {
+    if (currentTime >= DURATION - 0.05) {
+      currentTime = 0;
+    }
+    ensureAudioInit();
+    isPlaying = true;
+    startOverlay.classList.add('hidden');
+    startAudioAt(currentTime);
+    lastRafTs = performance.now();
+    updateUI();
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    isPlaying = false;
+    stopAudioSource();
+    updateUI();
+  }
+
+  function tick(now) {
+    rafId = null;
+    if (isPlaying) {
+      if (audioCtx && audioSource) {
+        currentTime = audioPlayOffset + (audioCtx.currentTime - audioPlayStartCtxTime);
+      } else {
+        currentTime += (now - lastRafTs) / 1000;
+      }
+      lastRafTs = now;
+
+      if (currentTime >= DURATION) {
+        currentTime = DURATION;
+        pause();
+      }
+      renderFrame(currentTime);
+      updateUI();
+      if (isPlaying) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+  }
+
+  // Event Listeners
+  playStartBtn.addEventListener('click', () => play());
+  togglePlayBtn.addEventListener('click', () => isPlaying ? pause() : play());
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (gainNode) gainNode.gain.value = isMuted ? 0 : 1;
+    updateUI();
+  });
+
+  scrubber.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    currentTime = clamp(val, 0, DURATION);
+    if (isPlaying) startAudioAt(currentTime);
+    renderFrame(currentTime);
+    updateUI();
+  });
+
+  // Expose Required Global Automation / Export Hooks
+  window.__duration = DURATION;
+  window.__getCanvas = () => canvas;
+  window.__setExportMode = (flag) => {
+    isExportMode = Boolean(flag);
+    if (isExportMode) {
+      pause();
+      startOverlay.classList.add('hidden');
+      controlsEl.classList.add('export-hidden');
+    } else {
+      controlsEl.classList.remove('export-hidden');
+    }
+  };
+  window.__seekTo = (timeSec) => {
+    currentTime = clamp(Number(timeSec) || 0, 0, DURATION);
+    if (isPlaying && !isExportMode) {
+      startAudioAt(currentTime);
+    }
+    renderFrame(currentTime);
+    updateUI();
+  };
+  window.__renderAudio = (sampleRate = 44100) => {
+    return generateTrackPCM(sampleRate);
+  };
+
+  // Initial first frame render
+  renderFrame(0);
+  updateUI();
+})();
+</script>
+</body>
+</html>

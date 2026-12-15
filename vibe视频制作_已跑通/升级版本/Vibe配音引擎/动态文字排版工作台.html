@@ -1,0 +1,4162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vibe 有声故事工作台 Pro（配音 + 6套动态文字 + 极速直出真MP4）</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.0/lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0e;
+    --panel: #14141c;
+    --card: #1d1d28;
+    --border: rgba(255, 255, 255, 0.1);
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --green: #10b981;
+    --cream: #f4f4f5;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--cream);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  }
+  #app { display: flex; width: 100%; height: 100%; }
+
+  #stageArea {
+    flex: 1; min-width: 0; min-height: 0; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #1b182a 0%, #07070a 100%);
+    padding: 18px; position: relative;
+  }
+  #canvasShell {
+    position: relative; background: #111014; border-radius: 10px;
+    overflow: hidden; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+
+  #stageFloatBar {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(15, 15, 22, 0.86); border: 1px solid rgba(255,255,255,0.14);
+    padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(8px);
+    font-size: 12px; font-variant-numeric: tabular-nums; z-index: 10;
+  }
+  #stageFloatBar input[type="range"] { width: 180px; accent-color: var(--amber); cursor: pointer; }
+
+  body.pure-mode #controlPanel { display: none; }
+  body.pure-mode #stageFloatBar { display: none; }
+  body.pure-mode #stageArea { padding: 0; background: #000; }
+  body.pure-mode #canvasShell { border-radius: 0; border: none; box-shadow: none; }
+  #exitPureBtn {
+    display: none; position: fixed; top: 14px; right: 14px; z-index: 99;
+    padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(15,15,20,0.7); color: #fff; font-size: 12px; cursor: pointer; opacity: 0.35;
+  }
+  #exitPureBtn:hover { opacity: 1; }
+  body.pure-mode #exitPureBtn { display: block; }
+
+  #controlPanel {
+    width: 475px; height: 100%; overflow-y: auto;
+    background: var(--panel); border-left: 1px solid var(--border);
+    padding: 14px 16px 44px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .headerRow { display: flex; align-items: center; justify-content: space-between; }
+  .headerRow h1 { font-size: 16.5px; font-weight: 800; color: var(--amber); }
+  .statusBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+  }
+  .st-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+  .st-bad { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+
+  .sec {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .secHead {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 700; color: #e4e4e7;
+  }
+  .secHead small { color: var(--muted); font-weight: 500; font-size: 11px; }
+
+  .segRow { display: flex; gap: 6px; }
+  .segBtn {
+    flex: 1; padding: 7px 6px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04); color: var(--muted);
+    font-size: 12px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .segBtn.active {
+    background: rgba(245, 158, 11, 0.18); border-color: var(--amber); color: var(--amber);
+  }
+
+  .themeGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .tCard {
+    padding: 8px 9px; border-radius: 9px; border: 1.5px solid var(--border);
+    background: rgba(255,255,255,0.025); color: var(--cream);
+    text-align: left; cursor: pointer; transition: all 0.15s;
+  }
+  .tCard strong { display: block; font-size: 12px; margin-bottom: 2px; }
+  .tCard span { font-size: 10.5px; color: var(--muted); }
+  .tCard.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.15); }
+
+  textarea {
+    width: 100%; height: 124px; padding: 10px; border-radius: 9px;
+    border: 1px solid var(--border); background: #0d0d13; color: var(--cream);
+    font-size: 12.5px; line-height: 1.6; resize: vertical; font-family: inherit;
+  }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .field {
+    background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 9px; padding: 8px 9px;
+  }
+  .field label {
+    display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; margin-bottom: 5px;
+  }
+  .field label b { color: var(--amber); }
+  .field select, .field input[type="range"] { width: 100%; }
+  .field select {
+    padding: 5px 7px; border-radius: 6px; background: #0d0d13; color: #fff;
+    border: 1px solid rgba(255,255,255,0.16); font-size: 11.5px;
+  }
+  .field input[type="range"] { accent-color: var(--amber); cursor: pointer; }
+
+  .btnRow { display: flex; gap: 7px; flex-wrap: wrap; }
+  .btn {
+    padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.08); color: #fff;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn.amber { background: var(--amber); color: #16110d; border-color: var(--amber); font-weight: 800; }
+  .btn.grad { background: linear-gradient(90deg, #ff3b6b, #ffd166); color: #140f24; border: none; font-weight: 800; }
+  .btn.green { background: var(--green); color: #052e16; border: none; font-weight: 800; }
+  .btn.blue { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+  .btn.red { background: rgba(239,68,68,0.22); border-color: var(--red); color: #fecaca; }
+  .btn.mini { padding: 4px 10px; font-size: 11px; border-radius: 999px; }
+
+  .pWrap { display: none; flex-direction: column; gap: 5px; }
+  .pWrap.show { display: flex; }
+  .pBar { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .pFill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b); transition: width 0.08s; }
+  .pTxt { font-size: 11px; color: #cbd5e1; display: flex; justify-content: space-between; }
+
+  .tlBox {
+    max-height: 120px; overflow-y: auto; background: #0d0d13;
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px;
+    font-size: 11px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .tlRow {
+    display: flex; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: pointer; color: var(--muted);
+  }
+  .tlRow:hover { background: rgba(255,255,255,0.05); }
+  .tlRow.cur { background: rgba(245, 158, 11, 0.2); color: #fff; font-weight: 700; }
+  .tlT { color: var(--amber); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .tlTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 960px) {
+    html, body { overflow: auto; }
+    #app { flex-direction: column; height: auto; }
+    #stageArea { height: 62vh; }
+    #controlPanel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<button id="exitPureBtn">退出纯净模式 (ESC)</button>
+
+<div id="app">
+  <div id="stageArea">
+    <div id="canvasShell">
+      <canvas id="stage" width="1080" height="1920"></canvas>
+    </div>
+    <div id="stageFloatBar">
+      <button class="btn mini amber" id="playBtn">▶ 播放</button>
+      <input type="range" id="scrubber" min="0" max="60" step="0.02" value="0" />
+      <span id="timeTxt">00:00 / 00:00</span>
+    </div>
+  </div>
+
+  <div id="controlPanel">
+    <div class="headerRow">
+      <h1>🎬 Vibe 配音 + 极速真MP4工坊</h1>
+      <button class="btn mini" id="retryBtn">重连引擎</button>
+    </div>
+
+    <div id="statusBar" class="statusBar st-bad">
+      <span id="statusTxt">⏳ 正在连接本地 Vibe配音引擎 (127.0.0.1:8765)...</span>
+    </div>
+
+    <!-- 1. 画幅与动态排版皮肤 -->
+    <div class="sec">
+      <div class="secHead">1. 画幅比例 & 6套动态文字皮肤 <small>支持播放中热切换</small></div>
+      <div class="segRow" id="aspectRow">
+        <button class="segBtn active" data-aspect="9:16">📱 9:16 竖屏 (1080×1920)</button>
+        <button class="segBtn" data-aspect="16:9">🖥 16:9 横屏 (1920×1080)</button>
+      </div>
+      <div class="themeGrid" id="themeGrid">
+        <button class="tCard active" data-theme="cinema">
+          <strong>电影滚屏聚光灯</strong><span>3D台本滚动 + 暖灯呼吸</span>
+        </button>
+        <button class="tCard" data-theme="detective">
+          <strong>悬疑物证档案</strong><span>牛皮纸 + 红笔批注</span>
+        </button>
+        <button class="tCard" data-theme="poster">
+          <strong>暴力大字报撞击</strong><span>黑红反色爆破 + 强震感</span>
+        </button>
+        <button class="tCard" data-theme="void">
+          <strong>3D 纵深记忆星海</strong><span>文字冲出深空 + 声纹光柱</span>
+        </button>
+        <button class="tCard" data-theme="chat">
+          <strong>深夜微信剧场</strong><span>拟物对话气泡 + 手机质感</span>
+        </button>
+        <button class="tCard" data-theme="auto">
+          <strong>⚡ 四幕智能混剪</strong><span>随剧情进度自动切4种画风</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. 故事文稿 -->
+    <div class="sec">
+      <div class="secHead">
+        2. 直接粘贴故事文稿（无需任何手动格式）
+        <small id="scriptStat">0 句 · 0 字</small>
+      </div>
+      <div class="btnRow">
+        <label class="btn mini blue" style="border-style:dashed;">
+          📂 上传 .txt/.srt <input type="file" id="txtInput" accept=".txt,.srt" hidden />
+        </label>
+        <button class="btn mini" id="applyDemoBtn">载入样例故事</button>
+        <span style="font-size:11px; color:var(--muted);">**词** 自动放大红批</span>
+      </div>
+      <textarea id="scriptBox" placeholder="把一行一句的故事文稿直接粘贴到这里..."></textarea>
+    </div>
+
+    <!-- 3. 配音参数（直连 edge-tts） -->
+    <div class="sec">
+      <div class="secHead">3. 一键配音参数（自动生成毫秒级对齐轴）</div>
+      <div class="grid2">
+        <div class="field">
+          <label><span>解说音色</span></label>
+          <select id="voiceSelect">
+            <option value="zh-CN-YunxiNeural">云希 · 热门解说男声</option>
+            <option value="zh-CN-YunjianNeural">云健 · 激昂干脆男声</option>
+            <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声</option>
+            <option value="zh-CN-XiaoyiNeural">晓伊 · 灵动干脆女声</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>全局语速</span><b id="rateVal">+20%</b></label>
+          <input type="range" id="rateRange" min="-10" max="55" step="5" value="20" />
+        </div>
+        <div class="field">
+          <label><span>音调微调</span><b id="pitchVal">+0Hz</b></label>
+          <input type="range" id="pitchRange" min="-15" max="15" step="1" value="0" />
+        </div>
+        <div class="field">
+          <label><span>剪除句尾静音</span><b id="trimVal">开启</b></label>
+          <select id="trimSelect">
+            <option value="1" selected>开启 · 自动剪除拖沓空白</option>
+            <option value="0">关闭 · 保留原句尾空白</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>前3句间隔</span><b id="gapFirstVal">140 ms</b></label>
+          <input type="range" id="gapFirstRange" min="0" max="600" step="10" value="140" />
+        </div>
+        <div class="field">
+          <label><span>后续每句间隔</span><b id="gapRestVal">200 ms</b></label>
+          <input type="range" id="gapRestRange" min="0" max="800" step="10" value="200" />
+        </div>
+      </div>
+
+      <div class="btnRow">
+        <button class="btn" id="preview3Btn" style="flex:1;" disabled>🎧 试听前3句</button>
+        <button class="btn amber" id="synthAllBtn" style="flex:1.4;" disabled>⚡ 合成全文配音 + 对齐画面</button>
+      </div>
+      <div class="btnRow">
+        <button class="btn mini" id="silentPreviewBtn" style="flex:1;">👁 无配音先看动态预览</button>
+        <label class="btn mini" style="flex:1;">
+          🎵 或导入本地配音 (.mp3) <input type="file" id="localAudioInput" accept="audio/*" hidden />
+        </label>
+      </div>
+
+      <div class="pWrap" id="pWrap">
+        <div class="pBar"><div class="pFill" id="pFill"></div></div>
+        <div class="pTxt"><span id="pTxt">准备中...</span><span id="pPct">0%</span></div>
+      </div>
+    </div>
+
+    <!-- 4. 视觉自由度与 BGM 混音 -->
+    <div class="sec">
+      <div class="secHead">4. 动效微调 & 全自动弹窗控制 & 氛围配乐</div>
+      <div class="grid2">
+        <div class="field">
+          <label><span>顶部重点小框</span></label>
+          <select id="propModeSelect">
+            <option value="smart" selected>全自动精选（仅高潮弹 · 停5.5秒）</option>
+            <option value="off">关闭小框（纯享干净动态大字）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>关键词红批规则</span></label>
+          <select id="hlModeSelect">
+            <option value="both" selected>**重点词** + 金额数字都高亮</option>
+            <option value="manual">仅 **重点词** 才高亮</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>文字入场方式</span></label>
+          <select id="animStyle">
+            <option value="slam">弹性砸入（强节奏）</option>
+            <option value="float">逐字柔光浮现（深情）</option>
+            <option value="type">机械打字机（纪实）</option>
+            <option value="slice">刀切闪入（凌厉）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>强调主题色</span></label>
+          <select id="accentSelect">
+            <option value="#F5A623">暖琥珀金 (#F5A623)</option>
+            <option value="#E63946">血腥警示红 (#E63946)</option>
+            <option value="#38BDF8">深空电波青 (#38BDF8)</option>
+            <option value="#FACC15">荧光高光黄 (#FACC15)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>文字大小倍率</span><b id="scaleVal">1.00x</b></label>
+          <input type="range" id="fontScaleRange" min="0.75" max="1.35" step="0.05" value="1" />
+        </div>
+        <div class="field">
+          <label><span>胶片颗粒/震屏</span></label>
+          <select id="fxSelect">
+            <option value="full">全部开启（颗粒+粒子+震感）</option>
+            <option value="lite">轻量（仅微颗粒，无震屏）</option>
+            <option value="off">极简纯净（零噪点）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>内置氛围 BGM</span></label>
+          <select id="bgmSelect">
+            <option value="lofi">温暖感伤深夜 Lo-Fi</option>
+            <option value="suspense">悬疑低沉钢琴脉冲</option>
+            <option value="heartbeat">紧张心跳时钟压迫</option>
+            <option value="none">关闭 BGM（纯人声）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>BGM 基础音量</span><b id="bgmVolVal">26%</b></label>
+          <input type="range" id="bgmVolRange" min="0" max="60" step="2" value="26" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 极速硬件导出真 MP4 / 导出独立 HTML -->
+    <div class="sec">
+      <div class="secHead">5. 离线极速导出真 MP4（无需等听完）<small id="durMeta">未合成</small></div>
+      <div class="grid2">
+        <div class="field">
+          <label><span>导出帧率</span></label>
+          <select id="fpsSelect">
+            <option value="30" selected>30 fps（超快 · 抖音推荐）</option>
+            <option value="60">60 fps（极清丝滑）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>视频码率</span></label>
+          <select id="bitrateSelect">
+            <option value="8000000" selected>8 Mbps（1080p 高清）</option>
+            <option value="14000000">14 Mbps（母带高画质）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btnRow">
+        <button class="btn grad" id="exportMp4Btn" style="flex:1.6;">🚀 极速导出真 MP4 (H.264 + AAC)</button>
+        <button class="btn red" id="abortMp4Btn" style="display:none; flex:0.6;">⏹ 中止</button>
+      </div>
+      <div class="btnRow">
+        <button class="btn blue" id="exportHtmlBtn" style="flex:1;">📦 导出独立 HTML (兼容工具Pro)</button>
+        <button class="btn green" id="exportAudBtn" style="flex:1;" disabled>⬇ 仅导出配音 (.mp3/.wav)</button>
+      </div>
+      <div class="btnRow">
+        <button class="btn mini" id="pureBtn" style="flex:1;">🖥 纯净全屏预览 (ESC退出)</button>
+      </div>
+
+      <div class="pWrap" id="mp4PWrap">
+        <div class="pBar"><div class="pFill" id="mp4PFill"></div></div>
+        <div class="pTxt"><span id="mp4PTxt">准备编码...</span><span id="mp4PPct">0%</span></div>
+      </div>
+      <div id="exportInfo" style="font-size:11px; color:var(--amber); line-height:1.5;"></div>
+      <div class="tlBox" id="tlBox"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const API_BASE = 'http://127.0.0.1:8765';
+  const FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const SERIF = '"Songti SC", "Noto Serif CJK SC", "SimSun", serif';
+  const AUTO_NUM_RE = /([零一二两三四五六七八九十百千万\d]+(?:万|千|百|十)?(?:块钱|块|元|分钟|秒|小时|天|年|个月|次|条|张|份))/g;
+  const PROP_HOLD_SEC = 5.5;
+  const PROP_COOLDOWN_SEC = 18.0; // 至少间隔18秒才允许弹出下一个，绝不连弹刷屏
+
+  const SAMPLE_STORY = [
+    '谈了两年马上见家长，男友醉倒后我解锁了他手机。',
+    '聊天软件置顶的不是我，而是一个**三人小群**。',
+    '群名叫幸福一家人，预览却写着：**彩礼压到六万八**。',
+    '我端着蜂蜜水站在床头，整整半分钟没敢喘气。',
+    '先说我和男友阿泽的情况，在苏州认识谈了整两年。',
+    '我二十七，他二十九，平时看着特别踏实又稳重。',
+    '俩人合租两居室，他出两千我出一千八，开销很透明。',
+    '每次出门吃饭他都习惯翻团购券，从不乱花一分钱。',
+    '我一直觉得这种过日子的男人靠谱，比嘴甜的强多了。',
+    '半个月前双方定好这周六，正式回我老家见父母。',
+    '这两周阿泽表现得格外贴心，下班总顺路给我买水果。',
+    '有天晚上坐在沙发上，他随口打听我爸妈的**退休金**。',
+    '还顺嘴问了句，我弟明年毕业家里是不是得攒首付。',
+    '我当时完全没多心，还以为他是怕见面聊错话才提前了解。',
+    '甚至老老实实告诉他，爸妈攒的钱全留在县城小两居里。',
+    '昨天傍晚他还提回两盒礼茶和两瓶酒，说托熟人拿的。',
+    '整套花了**两千多**，专门拿去孝敬我爸撑场面的。',
+    '今晚他部门聚餐喝了不少白酒，十一点半被同事架回来。',
+    '吐完直接倒床上打呼噜，手机就亮在床头柜充电线上。',
+    '我去厨房冲了杯蜂蜜水，顺手想帮他把明天闹钟关小点。',
+    '输我俩在一起的纪念日解开屏幕，一眼就撞见那个**置顶群**。',
+    '成员一共三个人：阿泽、他妈、还有他那个亲姐姐。',
+    '点进去看到最后一条，他姐刚发完：**她敢不答应吗**？',
+    '我手指头一下子凉透了，往上一翻翻了整整两周记录。',
+    '半个月前我刚说完家里情况，当晚十点他就在群里**汇报**。',
+    '他发了一长段字：摸清楚了，她爸妈退休金加一起才七千。',
+    '老家还有个弟弟要管，以后肯定指望不上娘家补贴。',
+    '不过她工作稳定性格软，生完孩子也能接着上班挣钱。',
+    '紧接着他姐甩了张链接截图，正是昨晚那款**促销礼茶**。',
+    '上面标价才**一百六十八**，他姐说：公司年会发剩的正好拿去。',
+    '找个高档红袋子一装，就说托熟人两千多买的，省钱！',
+    '再往下是他妈发的两条语音转文字，语气算得清清楚楚。',
+    '她让阿泽周末嘴巴甜点，彩礼一口咬死**六万八**不准涨。',
+    '至于去年男方家全款买的新房，房本**绝对不能加我名字**。',
+    '就一口咬定按揭没还清办不了，拖到领完证再慢慢扯皮。',
+    '真正让我从头冷到脚的，还不是他妈和他姐说的话。',
+    '而是阿泽在群里紧跟着回的那句：**妈你放心，我有数**。',
+    '他说她今年都二十七了，前阵子还主动提年底领证的事。',
+    '只要我把面子做足再哄两句，她舍不得这**两年感情**。',
+    '肯定不敢为了几万块钱跟咱们翻脸，到时候自然就范。',
+    '我站在床边盯着他熟睡的脸，胃里突然一阵翻江倒海。',
+    '前天超市门口刮大风，他还在冷风里攥着我手发誓：',
+    '说以后不管家里出什么事，绝对不会让我受半点委屈。',
+    '原来每一句贴心话背后，都在那个三人小群里明码标价。',
+    '我没有当场摔手机掀被子，用自己手机拍下了**四张截图**。',
+    '把蜂蜜水放回床头柜，我在客厅沙发上睁眼坐到凌晨三点。',
+    '刚才早上六点半，他宿醉醒了，喝完凉水还过来摸我头发。',
+    '笑呵呵催我赶紧洗漱，说去我老家的高铁十点钟准时发车。',
+    '玄关柜旁边，昨晚那两盒“两千多”的礼茶正静静摆在地上。',
+    '我走过去凑近看了一眼，礼袋底部贴着半张撕烂的**年会标**。',
+    '这时候我妈发来消息，说大清早买了三斤排骨和活虾等我们。',
+    '浴室里传来阿泽刮胡子哼歌的声音，门外行李箱已经拉好。',
+    '手机相册里躺着那**四张聊天截图**，我却站在玄关半天没换鞋。',
+    '现在距离发车只剩两个小时，这趟见家长的高铁我**到底上不上**？'
+  ];
+
+  const DFT_N = 64, DFT_BINS = 32;
+  const COS_TAB = new Float32Array(DFT_BINS * DFT_N);
+  const SIN_TAB = new Float32Array(DFT_BINS * DFT_N);
+  for (let k = 0; k < DFT_BINS; k++) {
+    for (let n = 0; n < DFT_N; n++) {
+      const ang = (2 * Math.PI * (k + 1) * n) / DFT_N;
+      COS_TAB[k * DFT_N + n] = Math.cos(ang);
+      SIN_TAB[k * DFT_N + n] = Math.sin(ang);
+    }
+  }
+
+  const state = {
+    aspect: '9:16',
+    W: 1080,
+    H: 1920,
+    theme: 'cinema',
+    propMode: 'smart',     // smart | off
+    hlMode: 'both',        // both | manual
+    animStyle: 'slam',
+    accent: '#F5A623',
+    fontScale: 1.0,
+    fxLevel: 'full',
+    bgmStyle: 'lofi',
+    bgmVol: 0.26,
+
+    engineReady: false,
+    cues: [],
+    duration: 120,
+    t: 0,
+    playing: false,
+    hasRealVoice: false,
+    voiceSamples: null,
+    voiceSr: 24000,
+    audioBuffer: null,
+    bgmBuffer: null,
+    voiceEnergy: 0,
+    spectrum: new Array(32).fill(0),
+    isExportingMp4: false
+  };
+
+  const audioCache = new Map();
+
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mapRange(v, a, b) { return clamp((v - a) / (b - a), 0, 1); }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }
+  function easeOutBack(t) {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function makePattern(size, seed, alphaMax, warmPaper) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const rng = createRNG(seed);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = rng();
+      const v = warmPaper ? 175 + n * 70 : n * 255;
+      img.data[i] = v;
+      img.data[i + 1] = warmPaper ? v * 0.92 : v;
+      img.data[i + 2] = warmPaper ? v * 0.80 : v;
+      img.data[i + 3] = Math.floor(rng() * alphaMax);
+    }
+    g.putImageData(img, 0, 0);
+    return ctx.createPattern(c, 'repeat');
+  }
+  const filmGrain = makePattern(256, 202699, 20, false);
+  const paperGrain = makePattern(256, 88123, 34, true);
+
+  // 全自动节制挑选顶部小框：仅在带有 **重点词** 的高潮句且隔了18秒以上才自动配卡
+  function assignSmartProps(cues) {
+    let lastTrigger = -999;
+    for (let i = 0; i < cues.length; i++) {
+      const c = cues[i];
+      c.autoProp = null;
+      if (c.start - lastTrigger < PROP_COOLDOWN_SEC) continue;
+
+      const kwMatch = c.text.match(/\*\*(.*?)\*\*/);
+      if (!kwMatch || kwMatch[1].length < 2) continue;
+
+      const kw = kwMatch[1];
+      const clean = c.text.replace(/\*\*/g, '');
+      let kind = 'pin';
+      if (/群|截图|聊天|消息|语音|手机|电话/.test(clean)) kind = 'phone';
+      else if (/单|证|合同|协议|礼茶|年会|发票|账本|纸/.test(clean)) kind = 'doc';
+      else if (/[万千百块元钱金]/.test(kw)) kind = 'money';
+
+      c.autoProp = {
+        kind,
+        title: kw,
+        sub: clean.length > 20 ? clean.slice(0, 20) + '...' : clean
+      };
+      lastTrigger = c.start;
+    }
+  }
+
+  // 查找当前时刻是否处于某张精选小框的 5.5 秒停留窗口内
+  function findActiveProp(t, idx) {
+    if (state.propMode === 'off') return { prop: null, alpha: 0, age: 0 };
+    for (let k = idx; k >= Math.max(0, idx - 6); k--) {
+      const c = state.cues[k];
+      if (!c || !c.autoProp) continue;
+      const age = t - c.start;
+      if (age >= 0 && age <= PROP_HOLD_SEC) {
+        const fadeIn = mapRange(age, 0, 0.35);
+        const fadeOut = 1 - mapRange(age, PROP_HOLD_SEC - 0.55, PROP_HOLD_SEC);
+        return { prop: c.autoProp, alpha: Math.min(fadeIn, fadeOut), age };
+      }
+    }
+    return { prop: null, alpha: 0, age: 0 };
+  }
+
+  function parseHighlights(raw) {
+    let plain = '';
+    const ranges = [];
+    const parts = raw.split(/(\*\*.*?\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        const inner = part.slice(2, -2);
+        const s = plain.length;
+        plain += inner;
+        ranges.push([s, plain.length]);
+      } else {
+        const base = plain.length;
+        plain += part;
+        if (state.hlMode === 'both') {
+          let m;
+          AUTO_NUM_RE.lastIndex = 0;
+          while ((m = AUTO_NUM_RE.exec(part)) !== null) {
+            ranges.push([base + m.index, base + m.index + m[0].length]);
+          }
+        }
+      }
+    }
+    const hlMask = new Array(plain.length).fill(false);
+    for (const [s, e] of ranges) {
+      for (let i = s; i < e && i < hlMask.length; i++) hlMask[i] = true;
+    }
+    return { plain, hlMask };
+  }
+
+  function wrapStyledText(plain, maxWidth, fontStr) {
+    ctx.font = fontStr;
+    const rows = [];
+    let cur = '';
+    let rowStart = 0;
+    for (let i = 0; i < plain.length; i++) {
+      const ch = plain[i];
+      const test = cur + ch;
+      if (ctx.measureText(test).width > maxWidth && cur.length > 0) {
+        rows.push({ text: cur, start: rowStart, end: i });
+        cur = ch;
+        rowStart = i;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur.length > 0) rows.push({ text: cur, start: rowStart, end: plain.length });
+    return rows;
+  }
+
+  function drawDynamicText(rawText, cx, cy, maxWidth, fontSize, lineH, opts) {
+    const {
+      normalColor = '#F4EFE6',
+      hlColor = state.accent,
+      brushColor = 'rgba(230, 57, 70, 0.36)',
+      fontFamily = FONT,
+      weight = '800',
+      align = 'center',
+      p = 1,
+      alpha = 1,
+      useAnim = true
+    } = opts;
+
+    const { plain, hlMask } = parseHighlights(rawText);
+    const fontStr = `${weight} ${fontSize}px ${fontFamily}`;
+    const rows = wrapStyledText(plain, maxWidth, fontStr);
+
+    let revealRatio = 1;
+    let ySlide = 0;
+    let scaleMod = 1;
+    let clipRatio = 1;
+    let drawAlpha = alpha;
+    const anim = useAnim ? state.animStyle : 'none';
+
+    if (anim === 'type') {
+      revealRatio = Math.max(0.12, mapRange(p, 0, 0.45));
+    } else if (anim === 'float') {
+      ySlide = lerp(34, 0, easeOutCubic(mapRange(p, 0, 0.28)));
+      drawAlpha *= (0.28 + 0.72 * easeOutCubic(mapRange(p, 0, 0.2)));
+    } else if (anim === 'slam') {
+      scaleMod = lerp(1.16, 1.0, easeOutBack(mapRange(p, 0, 0.22)));
+      drawAlpha *= (0.28 + 0.72 * mapRange(p, 0, 0.08));
+    } else if (anim === 'slice') {
+      clipRatio = Math.max(0.12, easeOutCubic(mapRange(p, 0, 0.22)));
+    }
+
+    const visibleChars = Math.floor(plain.length * clamp(revealRatio, 0, 1));
+    const brushProg = mapRange(p, 0.10, 0.48);
+
+    ctx.save();
+    ctx.globalAlpha = drawAlpha;
+    ctx.translate(cx, cy + ySlide);
+    ctx.scale(scaleMod, scaleMod);
+
+    if (clipRatio < 0.999) {
+      ctx.beginPath();
+      ctx.rect(-maxWidth * 0.6, -rows.length * lineH, maxWidth * 1.2 * clipRatio, rows.length * lineH * 2);
+      ctx.clip();
+    }
+
+    ctx.font = fontStr;
+    ctx.textBaseline = 'middle';
+
+    const totalH = rows.length * lineH;
+    const startY = -totalH / 2 + lineH / 2;
+
+    rows.forEach((row, rIdx) => {
+      const y = startY + rIdx * lineH;
+      const fullW = ctx.measureText(row.text).width;
+      let drawX = align === 'center' ? -fullW / 2 : 0;
+
+      let segStart = 0;
+      while (segStart < row.text.length) {
+        const absIdx = row.start + segStart;
+        if (absIdx >= visibleChars) break;
+        const isHl = hlMask[absIdx];
+        let segEnd = segStart + 1;
+        while (
+          segEnd < row.text.length &&
+          (row.start + segEnd) < visibleChars &&
+          hlMask[row.start + segEnd] === isHl
+        ) segEnd++;
+
+        const segTxt = row.text.slice(segStart, segEnd);
+        const segW = ctx.measureText(segTxt).width;
+
+        if (isHl && brushColor && brushProg > 0.02) {
+          ctx.fillStyle = brushColor;
+          ctx.fillRect(drawX - 4, y - fontSize * 0.42, (segW + 8) * brushProg, fontSize * 0.88);
+        }
+
+        ctx.fillStyle = isHl ? hlColor : normalColor;
+        ctx.textAlign = 'left';
+        ctx.fillText(segTxt, drawX, y);
+
+        drawX += segW;
+        segStart = segEnd;
+      }
+
+      if (anim === 'type' && p < 0.5 && rIdx === rows.length - 1 && Math.sin(state.t * 16) > 0) {
+        ctx.fillStyle = hlColor;
+        ctx.fillRect(drawX + 4, y - fontSize * 0.4, 5, fontSize * 0.8);
+      }
+    });
+
+    ctx.restore();
+    return rows.length * lineH;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function drawGlow(x, y, rad, r, g, b, a) {
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+    grad.addColorStop(0.5, `rgba(${r},${g},${b},${a * 0.3})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPropCard(propInfo, x, y, scale, isLightPaper) {
+    if (!propInfo || !propInfo.prop || propInfo.alpha <= 0.01) return;
+    const { prop, alpha, age } = propInfo;
+    const pop = easeOutBack(mapRange(age, 0, 0.35));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale * (0.88 + 0.12 * pop), scale * (0.88 + 0.12 * pop));
+    ctx.rotate(isLightPaper ? -0.02 : 0.01);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.40)';
+    roundRect(ctx, -320, -96, 656, 204, 20);
+    ctx.fill();
+
+    ctx.fillStyle = isLightPaper ? '#FAF2E3' : '#1B1923';
+    roundRect(ctx, -330, -106, 656, 204, 20);
+    ctx.fill();
+    ctx.strokeStyle = prop.kind === 'phone' || prop.kind === 'doc' ? '#E63946' : state.accent;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = prop.kind === 'phone' ? 'rgba(230,57,70,0.18)' : 'rgba(245,166,35,0.16)';
+    roundRect(ctx, -296, -74, 128, 140, 16);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 48px ${FONT}`;
+    const icon = prop.kind === 'doc' ? '📄' : (prop.kind === 'phone' ? '💬' : (prop.kind === 'money' ? '¥' : '📌'));
+    ctx.fillStyle = prop.kind === 'phone' ? '#FF6B7D' : state.accent;
+    ctx.fillText(icon, -232, -2);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isLightPaper ? '#9E2334' : state.accent;
+    ctx.font = `700 21px ${FONT}`;
+    ctx.fillText('KEY POINT · 关键细节', -140, -44);
+
+    ctx.fillStyle = isLightPaper ? '#1D1817' : '#F4EFE6';
+    ctx.font = `900 36px ${FONT}`;
+    ctx.fillText(prop.title, -140, 4, 440);
+
+    ctx.fillStyle = isLightPaper ? '#685E58' : '#A29BA8';
+    ctx.font = `600 23px ${FONT}`;
+    ctx.fillText(prop.sub, -140, 50, 440);
+    ctx.restore();
+  }
+
+  function drawSpectrum(cx, cy, width, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const n = 28;
+    const gap = width * 0.018;
+    const bw = (width - (n - 1) * gap) / n;
+    const sx = cx - width / 2;
+    ctx.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      const v = state.spectrum[i % state.spectrum.length] || 0.06;
+      const h = 8 + v * 84;
+      roundRect(ctx, sx + i * (bw + gap), cy - h / 2, bw, h, bw / 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function findCueIdx(t) {
+    for (let i = 0; i < state.cues.length; i++) {
+      if (t >= state.cues[i].start && t < state.cues[i].end) return i;
+    }
+    return Math.max(0, state.cues.length - 1);
+  }
+
+  function computeAudioSpectrumAt(t) {
+    if (state.voiceSamples && state.voiceSamples.length > 0) {
+      const sr = state.voiceSr || 24000;
+      const winSamples = Math.max(64, Math.floor(sr * 0.036));
+      const start = Math.max(0, Math.floor(t * sr) - (winSamples >> 1));
+      const stride = Math.max(1, Math.floor(winSamples / DFT_N));
+
+      let sumSq = 0;
+      const buf = new Float32Array(DFT_N);
+      for (let n = 0; n < DFT_N; n++) {
+        const idx = start + n * stride;
+        const s = idx < state.voiceSamples.length ? state.voiceSamples[idx] : 0;
+        buf[n] = s * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (DFT_N - 1)));
+        sumSq += s * s;
+      }
+
+      for (let k = 0; k < DFT_BINS; k++) {
+        let re = 0, im = 0;
+        const base = k * DFT_N;
+        for (let n = 0; n < DFT_N; n++) {
+          re += buf[n] * COS_TAB[base + n];
+          im -= buf[n] * SIN_TAB[base + n];
+        }
+        const mag = Math.sqrt(re * re + im * im) / (DFT_N * 0.16);
+        state.spectrum[k] = clamp(mag, 0.04, 1);
+      }
+      state.voiceEnergy = clamp(Math.sqrt(sumSq / DFT_N) * 3.6, 0, 1);
+    } else if (state.playing || state.isExportingMp4) {
+      const burst = Math.max(0, Math.sin(t * 7.5) * 0.5 + Math.sin(t * 14.1) * 0.35 + 0.25);
+      state.voiceEnergy = clamp(burst * 0.72, 0.05, 0.92);
+      for (let i = 0; i < 32; i++) {
+        state.spectrum[i] = clamp(state.voiceEnergy * (0.35 + 0.65 * Math.abs(Math.sin(t * 9 + i * 0.5))), 0.05, 1);
+      }
+    } else {
+      state.voiceEnergy *= 0.85;
+      for (let i = 0; i < 32; i++) state.spectrum[i] *= 0.85;
+    }
+  }
+
+  function renderCinema(t, idx, cue, p, e, propInfo) {
+    const W = state.W, H = state.H, wide = W > H;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#16131B'); g.addColorStop(0.55, '#0F0D13'); g.addColorStop(1, '#08070B');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const hasProp = propInfo.alpha > 0.01;
+    const shift = wide ? propInfo.alpha : 0;
+    const textX = lerp(W * 0.5, W * 0.63, shift);
+    const textMaxW = lerp(wide ? W * 0.72 : W * 0.80, W * 0.56, shift);
+    const baseFS = Math.round((wide ? 48 : 54) * state.fontScale);
+
+    drawGlow(textX, H * 0.5, (wide ? 460 : 540) + e * 180, 245, 166, 35, 0.09 + e * 0.14);
+
+    ctx.fillStyle = 'rgba(244,239,230,0.11)';
+    for (let sx = 28; sx < W; sx += 56) {
+      roundRect(ctx, sx, 16, 26, 14, 4); ctx.fill();
+    }
+
+    if (hasProp) {
+      drawPropCard(propInfo, wide ? W * 0.22 : W * 0.5, wide ? H * 0.48 : H * 0.20, wide ? 0.86 : 0.96, false);
+    }
+
+    const midY = wide ? H * 0.50 : (hasProp ? H * 0.55 : H * 0.50);
+    if (idx > 0) {
+      drawDynamicText(state.cues[idx - 1].text, textX, midY - (wide ? 190 : 250), textMaxW * 0.92, Math.round(baseFS * 0.64), Math.round(baseFS * 0.96), {
+        normalColor: 'rgba(244,239,230,0.28)', hlColor: 'rgba(245,166,35,0.4)', brushColor: null, weight: '500', p: 1, useAnim: false
+      });
+    }
+
+    const breath = 1 + (state.fxLevel === 'full' ? e * 0.025 : 0);
+    ctx.save();
+    ctx.translate(textX, midY);
+    ctx.scale(breath, breath);
+    drawDynamicText(cue.text, 0, 0, textMaxW, baseFS, Math.round(baseFS * 1.48), {
+      normalColor: '#F4EFE6', hlColor: state.accent, brushColor: 'rgba(224, 60, 79, 0.36)', p
+    });
+    ctx.restore();
+
+    if (idx < state.cues.length - 1) {
+      drawDynamicText(state.cues[idx + 1].text, textX, midY + (wide ? 190 : 255), textMaxW * 0.92, Math.round(baseFS * 0.60), Math.round(baseFS * 0.90), {
+        normalColor: 'rgba(244,239,230,0.20)', hlColor: 'rgba(244,239,230,0.25)', brushColor: null, weight: '500', p: 1, useAnim: false
+      });
+    }
+
+    drawSpectrum(wide ? lerp(W * 0.5, W * 0.22, shift) : W * 0.5, wide ? H * 0.78 : H * 0.84, wide ? 360 : 480, state.accent, 0.65);
+  }
+
+  function renderDetective(t, idx, cue, p, e, propInfo) {
+    const W = state.W, H = state.H, wide = W > H;
+    ctx.fillStyle = '#E5D8C3';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = paperGrain;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(110, 95, 82, 0.16)';
+    ctx.lineWidth = 2;
+    for (let y = 140; y < H - 120; y += 72) {
+      ctx.beginPath(); ctx.moveTo(64, y); ctx.lineTo(W - 64, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(175, 45, 62, 0.38)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(106, 0); ctx.lineTo(106, H); ctx.stroke();
+
+    ctx.save();
+    ctx.translate(W - 190, 110);
+    ctx.rotate(-0.07);
+    ctx.strokeStyle = '#9E2334'; ctx.lineWidth = 4;
+    roundRect(ctx, -125, -34, 250, 68, 8); ctx.stroke();
+    ctx.fillStyle = '#9E2334'; ctx.font = `900 26px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`日记实录 #${String(idx + 1).padStart(2, '0')}`, 0, 0);
+    ctx.restore();
+
+    const hasProp = propInfo.alpha > 0.01;
+    if (hasProp) {
+      drawPropCard(propInfo, wide ? W * 0.24 : W * 0.5, wide ? H * 0.48 : H * 0.21, wide ? 0.88 : 0.96, true);
+    }
+
+    const shift = wide ? propInfo.alpha : 0;
+    const textX = wide ? lerp(W * 0.16, W * 0.45, shift) : 148;
+    const textMaxW = wide ? lerp(W * 0.72, W * 0.47, shift) : W - 220;
+    const baseFS = Math.round((wide ? 46 : 50) * state.fontScale);
+    const midY = wide ? H * 0.50 : (hasProp ? H * 0.56 : H * 0.50);
+
+    if (idx > 0) {
+      drawDynamicText(state.cues[idx - 1].text, textX, midY - (wide ? 175 : 235), textMaxW, Math.round(baseFS * 0.65), Math.round(baseFS * 0.95), {
+        normalColor: 'rgba(30,25,24,0.34)', hlColor: 'rgba(158,35,52,0.45)', brushColor: null, fontFamily: SERIF, align: 'left', p: 1, useAnim: false
+      });
+    }
+
+    const shakeX = (state.fxLevel === 'full' && e > 0.6) ? Math.sin(t * 50) * 3 : 0;
+    drawDynamicText(cue.text, textX + shakeX, midY, textMaxW, baseFS, Math.round(baseFS * 1.48), {
+      normalColor: '#1E1918', hlColor: '#9E2334', brushColor: 'rgba(245, 196, 48, 0.54)', fontFamily: SERIF, weight: '900', align: 'left', p
+    });
+
+    drawSpectrum(wide ? lerp(W * 0.5, W * 0.24, shift) : W * 0.5, wide ? H * 0.78 : H * 0.84, wide ? 340 : 460, '#9E2334', 0.72);
+  }
+
+  function renderPoster(t, idx, cue, p, e, propInfo) {
+    const W = state.W, H = state.H, wide = W > H;
+    const { hlMask } = parseHighlights(cue.text);
+    const hasHl = hlMask.some(Boolean);
+    const invert = hasHl && p > 0.12 && p < 0.78 && (idx % 2 === 1);
+
+    ctx.fillStyle = invert ? '#C82236' : '#0A0A0D';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.fillStyle = invert ? 'rgba(10,10,13,0.16)' : 'rgba(255,255,255,0.04)';
+    ctx.font = `900 ${wide ? 420 : 460}px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(idx + 1).padStart(2, '0'), W / 2, H * 0.48);
+    ctx.restore();
+
+    ctx.strokeStyle = invert ? 'rgba(255,244,230,0.22)' : 'rgba(230,57,70,0.32)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(W / 2, H * 0.5, (wide ? 210 : 250) + e * 210, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const shake = (state.fxLevel === 'full' && p < 0.18) ? (1 - p / 0.18) * 14 * Math.sin(t * 90) : 0;
+    const baseFS = Math.round((wide ? 62 : 66) * state.fontScale);
+
+    const hasProp = propInfo.alpha > 0.01;
+    if (hasProp) {
+      drawPropCard(propInfo, wide ? W * 0.22 : W * 0.5, wide ? H * 0.5 : H * 0.20, wide ? 0.85 : 0.94, false);
+    }
+
+    const shift = wide ? propInfo.alpha : 0;
+    const tx = lerp(W * 0.5, W * 0.64, shift);
+    const tw = lerp(W * 0.82, W * 0.55, shift);
+    drawDynamicText(cue.text, tx + shake, H * (hasProp && !wide ? 0.56 : 0.50) + shake * 0.5, tw, baseFS, Math.round(baseFS * 1.42), {
+      normalColor: invert ? '#FFF5E8' : '#F4EDE2',
+      hlColor: invert ? '#FFD27D' : state.accent,
+      brushColor: invert ? 'rgba(10,10,13,0.36)' : 'rgba(230,57,70,0.26)',
+      weight: '900',
+      p
+    });
+
+    drawSpectrum(W / 2, H * 0.84, wide ? 560 : 480, invert ? '#FFF5E8' : state.accent, 0.78);
+  }
+
+  function renderVoid(t, idx, cue, p, e) {
+    const W = state.W, H = state.H, wide = W > H;
+    const g = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#141B2D'); g.addColorStop(1, '#06080F');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const rng = createRNG(3319);
+    ctx.fillStyle = 'rgba(215, 232, 255, 0.45)';
+    for (let i = 0; i < 48; i++) {
+      const ang = rng() * Math.PI * 2;
+      const spd = 0.14 + rng() * 0.22;
+      const dist = ((t * spd + rng()) % 1);
+      const r = dist * Math.max(W, H) * 0.62;
+      const px = W / 2 + Math.cos(ang) * r;
+      const py = H * 0.48 + Math.sin(ang) * r;
+      ctx.beginPath(); ctx.arc(px, py, 1.5 + dist * 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    drawSpectrum(W / 2, wide ? H * 0.20 : H * 0.24, wide ? 680 : 560, state.accent, 0.85);
+
+    const baseFS = Math.round((wide ? 50 : 54) * state.fontScale);
+    if (idx > 0) {
+      const zOut = mapRange(p, 0, 0.4);
+      const sOld = lerp(0.85, 0.56, zOut);
+      ctx.save();
+      ctx.translate(W / 2, H * (wide ? 0.34 : 0.36) - zOut * 45);
+      ctx.scale(sOld, sOld);
+      drawDynamicText(state.cues[idx - 1].text, 0, 0, W * 0.78, baseFS, Math.round(baseFS * 1.4), {
+        normalColor: 'rgba(185,210,255,0.28)', hlColor: state.accent, brushColor: null, p: 1, alpha: 1 - zOut * 0.55, useAnim: false
+      });
+      ctx.restore();
+    }
+
+    const zIn = easeOutCubic(mapRange(p, 0, 0.24));
+    const sCur = lerp(0.76, 1.0, zIn) + e * 0.02;
+    ctx.save();
+    ctx.translate(W / 2, H * 0.54);
+    ctx.scale(sCur, sCur);
+    drawDynamicText(cue.text, 0, 0, W * (wide ? 0.68 : 0.82), baseFS, Math.round(baseFS * 1.45), {
+      normalColor: '#F4F7FF', hlColor: state.accent, brushColor: 'rgba(56, 189, 248, 0.22)', p, alpha: 0.35 + 0.65 * zIn
+    });
+    ctx.restore();
+  }
+
+  function renderChat(t, idx, cue, p, e) {
+    const W = state.W, H = state.H, wide = W > H;
+    ctx.fillStyle = '#0D0E12';
+    ctx.fillRect(0, 0, W, H);
+    drawGlow(W * 0.5, H * 0.38, 520, 140, 230, 97, 0.05 + e * 0.08);
+
+    const cardW = wide ? W * 0.44 : W * 0.84;
+    const cardH = wide ? H * 0.76 : H * 0.46;
+    const cardX = wide ? W * 0.05 : (W - cardW) / 2;
+    const cardY = wide ? H * 0.12 : H * 0.11;
+
+    ctx.fillStyle = '#17181E';
+    roundRect(ctx, cardX, cardY, cardW, cardH, 34);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#20222A';
+    roundRect(ctx, cardX + 4, cardY + 4, cardW - 8, 86, 30);
+    ctx.fill();
+    ctx.fillStyle = '#E4E4E7';
+    ctx.font = `700 28px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('深夜聊天实录 · 现场还原', cardX + cardW / 2, cardY + 56);
+
+    ctx.save();
+    roundRect(ctx, cardX + 12, cardY + 98, cardW - 24, cardH - 116, 20);
+    ctx.clip();
+
+    const showStart = Math.max(0, idx - 2);
+    let by = cardY + 135;
+    for (let k = showStart; k <= idx; k++) {
+      const item = state.cues[k];
+      const isMe = k % 2 === 0;
+      const clean = item.text.replace(/\*\*/g, '');
+      const bMaxW = cardW * 0.74;
+      const rows = wrapStyledText(clean, bMaxW - 44, `600 26px ${FONT}`);
+      const bh = rows.length * 38 + 34;
+      const widths = rows.map(r => ctx.measureText(r.text).width);
+      const maxRowW = widths.length ? Math.max(...widths) : 120;
+      const bw = Math.min(bMaxW, Math.max(180, maxRowW + 48));
+      const bx = isMe ? (cardX + cardW - 36 - bw) : (cardX + 36);
+      const pop = k === idx ? easeOutBack(mapRange(p, 0, 0.22)) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = k === idx ? 1 : 0.55;
+      ctx.translate(bx + bw / 2, by + bh / 2);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = isMe ? '#7BD955' : (item.text.includes('**') ? '#5A1B24' : '#282A34');
+      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 18);
+      ctx.fill();
+
+      ctx.fillStyle = isMe ? '#13200F' : '#F4F4F5';
+      ctx.font = `600 26px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      rows.forEach((r, ri) => {
+        ctx.fillText(r.text, -bw / 2 + 22, -bh / 2 + 36 + ri * 38);
+      });
+      ctx.restore();
+
+      by += bh + 24;
+    }
+    ctx.restore();
+
+    const tx = wide ? W * 0.73 : W * 0.5;
+    const ty = wide ? H * 0.50 : H * 0.74;
+    const tw = wide ? W * 0.44 : W * 0.84;
+    const baseFS = Math.round((wide ? 46 : 48) * state.fontScale);
+
+    drawDynamicText(cue.text, tx, ty, tw, baseFS, Math.round(baseFS * 1.45), {
+      normalColor: '#F4EFE6', hlColor: state.accent, brushColor: 'rgba(230,57,70,0.35)', p
+    });
+
+    drawSpectrum(tx, wide ? H * 0.80 : H * 0.88, wide ? 360 : 440, '#7BD955', 0.6);
+  }
+
+  function renderFrame(t) {
+    if (!state.cues.length) return;
+    computeAudioSpectrumAt(t);
+    const idx = findCueIdx(t);
+    const cue = state.cues[idx];
+    const p = mapRange(t, cue.start, cue.end);
+    const prog = t / Math.max(1, state.duration);
+    const propInfo = findActiveProp(t, idx);
+
+    let active = state.theme;
+    if (active === 'auto') {
+      if (prog < 0.14) active = 'poster';
+      else if (prog < 0.45) active = 'cinema';
+      else if (prog < 0.75) active = 'detective';
+      else if (prog < 0.90) active = 'poster';
+      else active = 'void';
+    }
+
+    if (active === 'cinema') renderCinema(t, idx, cue, p, state.voiceEnergy, propInfo);
+    else if (active === 'detective') renderDetective(t, idx, cue, p, state.voiceEnergy, propInfo);
+    else if (active === 'poster') renderPoster(t, idx, cue, p, state.voiceEnergy, propInfo);
+    else if (active === 'void') renderVoid(t, idx, cue, p, state.voiceEnergy);
+    else renderChat(t, idx, cue, p, state.voiceEnergy);
+
+    if (state.fxLevel !== 'off') {
+      ctx.fillStyle = filmGrain;
+      ctx.fillRect(0, 0, state.W, state.H);
+    }
+
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(60, state.H - 42, state.W - 120, 4);
+    ctx.fillStyle = state.accent;
+    ctx.fillRect(60, state.H - 42, (state.W - 120) * prog, 4);
+  }
+
+  // ==================== BGM PCM 合成 & 智能人声闪避混音 ====================
+  function buildBgmPCM(style, durationSec, sr) {
+    const n = Math.floor(durationSec * sr);
+    const out = new Float32Array(n);
+    if (style === 'none') return out;
+    const rng = createRNG(6602);
+    const chords = style === 'lofi'
+      ? [[261.63, 329.63, 392.00, 493.88], [220.00, 261.63, 329.63, 392.00], [174.61, 220.00, 261.63, 329.63], [196.00, 246.94, 293.66, 329.63]]
+      : [[220.00, 261.63, 329.63], [174.61, 207.65, 261.63], [164.81, 196.00, 246.94], [146.83, 174.61, 220.00]];
+
+    for (let i = 0; i < n; i++) {
+      const t = (i / sr) % 12.0;
+      const bar = Math.floor(t / 3.0) % 4;
+      const bp = (t % 3.0) / 3.0;
+      const beat = (t % 0.75) / 0.75;
+      let s = 0;
+      if (style === 'heartbeat') {
+        const sub = Math.sin(2 * Math.PI * 48 * t) * Math.exp(-beat * 6) * 0.45;
+        const tick = (t % 0.75 < 0.025) ? (rng() * 2 - 1) * Math.exp(-(t % 0.75) * 140) * 0.16 : 0;
+        const pad = Math.sin(2 * Math.PI * chords[bar][0] * t) * 0.08;
+        s = sub + tick + pad;
+      } else {
+        const env = Math.exp(-bp * 2.2) * Math.min(1, bp * 35);
+        for (const f of chords[bar]) {
+          s += Math.sin(2 * Math.PI * f * t) * 0.11 * env;
+        }
+        s += Math.sin(2 * Math.PI * (chords[bar][0] * 0.5) * t) * 0.18 * Math.exp(-beat * 3);
+        s += (rng() * 2 - 1) * 0.005;
+      }
+      out[i] = Math.tanh(s * 0.85);
+    }
+    const fadeN = Math.min(n, Math.floor(2.0 * sr));
+    for (let i = 0; i < fadeN; i++) out[n - fadeN + i] *= 1 - i / fadeN;
+    return out;
+  }
+
+  async function buildFinalMixPCM(sr = 44100) {
+    const dur = state.duration;
+    const n = Math.floor(dur * sr);
+    const bgm = buildBgmPCM(state.bgmStyle, dur, sr);
+
+    if (!state.voiceSamples || state.voiceSamples.length === 0) {
+      const onlyBgm = new Float32Array(n);
+      const g = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+      for (let i = 0; i < n; i++) onlyBgm[i] = Math.tanh(bgm[i] * g);
+      return onlyBgm;
+    }
+
+    let voiceArr = state.voiceSamples;
+    if (state.voiceSr !== sr) {
+      const off = new OfflineAudioContext(1, Math.ceil(dur * sr), sr);
+      const b = off.createBuffer(1, state.voiceSamples.length, state.voiceSr);
+      b.getChannelData(0).set(state.voiceSamples);
+      const src = off.createBufferSource();
+      src.buffer = b;
+      src.connect(off.destination);
+      src.start(0);
+      const res = await off.startRendering();
+      voiceArr = res.getChannelData(0);
+    }
+
+    const out = new Float32Array(n);
+    const att = 1 - Math.exp(-1 / (0.025 * sr));
+    const rel = 1 - Math.exp(-1 / (0.28 * sr));
+    let env = 0;
+    const baseBgm = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+
+    for (let i = 0; i < n; i++) {
+      const v = i < voiceArr.length ? voiceArr[i] : 0;
+      const a = Math.abs(v);
+      env += (a > env ? att : rel) * (a - env);
+      const duck = clamp((env - 0.012) / 0.045, 0, 1);
+      const bgGain = baseBgm * lerp(1.15, 0.38, duck);
+      out[i] = Math.tanh(v * 0.96 + bgm[i] * bgGain);
+    }
+    return out;
+  }
+
+  // ==================== 实时播放控制 ====================
+  let audioCtx = null;
+  let voiceGain = null;
+  let bgmGain = null;
+  let voiceNode = null;
+  let bgmNode = null;
+  let playStartCtxTime = 0;
+  let playOffsetSec = 0;
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      voiceGain = audioCtx.createGain();
+      bgmGain = audioCtx.createGain();
+      voiceGain.connect(audioCtx.destination);
+      bgmGain.connect(audioCtx.destination);
+      bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function startAudioNodes(offsetSec) {
+    ensureAudioCtx();
+    stopAudioNodes();
+
+    if (state.audioBuffer) {
+      voiceNode = audioCtx.createBufferSource();
+      voiceNode.buffer = state.audioBuffer;
+      voiceNode.connect(voiceGain);
+      voiceNode.start(0, clamp(offsetSec, 0, Math.max(0, state.audioBuffer.duration - 0.02)));
+    }
+    if (state.bgmStyle !== 'none') {
+      if (!state.bgmBuffer || state.bgmBuffer._style !== state.bgmStyle) {
+        const pcm = buildBgmPCM(state.bgmStyle, 12.0, audioCtx.sampleRate);
+        const b = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);
+        b.copyToChannel(pcm, 0);
+        b._style = state.bgmStyle;
+        state.bgmBuffer = b;
+      }
+      bgmNode = audioCtx.createBufferSource();
+      bgmNode.buffer = state.bgmBuffer;
+      bgmNode.loop = true;
+      bgmNode.connect(bgmGain);
+      bgmNode.start(0, offsetSec % state.bgmBuffer.duration);
+    }
+    playOffsetSec = offsetSec;
+    playStartCtxTime = audioCtx.currentTime;
+  }
+
+  function stopAudioNodes() {
+    if (voiceNode) { try { voiceNode.stop(); } catch (_) {} voiceNode.disconnect(); voiceNode = null; }
+    if (bgmNode) { try { bgmNode.stop(); } catch (_) {} bgmNode.disconnect(); bgmNode = null; }
+  }
+
+  // ==================== TTS 合成与剪气口拼接 ====================
+  const statusBar = document.getElementById('statusBar');
+  const statusTxt = document.getElementById('statusTxt');
+  const scriptBox = document.getElementById('scriptBox');
+  const scriptStat = document.getElementById('scriptStat');
+  const voiceSelect = document.getElementById('voiceSelect');
+  const rateRange = document.getElementById('rateRange');
+  const rateVal = document.getElementById('rateVal');
+  const pitchRange = document.getElementById('pitchRange');
+  const pitchVal = document.getElementById('pitchVal');
+  const gapFirstRange = document.getElementById('gapFirstRange');
+  const gapFirstVal = document.getElementById('gapFirstVal');
+  const gapRestRange = document.getElementById('gapRestRange');
+  const gapRestVal = document.getElementById('gapRestVal');
+  const trimSelect = document.getElementById('trimSelect');
+  const trimVal = document.getElementById('trimVal');
+  const preview3Btn = document.getElementById('preview3Btn');
+  const synthAllBtn = document.getElementById('synthAllBtn');
+  const exportAudBtn = document.getElementById('exportAudBtn');
+  const exportMp4Btn = document.getElementById('exportMp4Btn');
+  const abortMp4Btn = document.getElementById('abortMp4Btn');
+  const exportHtmlBtn = document.getElementById('exportHtmlBtn');
+  const exportInfo = document.getElementById('exportInfo');
+  const pWrap = document.getElementById('pWrap');
+  const pFill = document.getElementById('pFill');
+  const pTxt = document.getElementById('pTxt');
+  const pPct = document.getElementById('pPct');
+  const mp4PWrap = document.getElementById('mp4PWrap');
+  const mp4PFill = document.getElementById('mp4PFill');
+  const mp4PTxt = document.getElementById('mp4PTxt');
+  const mp4PPct = document.getElementById('mp4PPct');
+  const tlBox = document.getElementById('tlBox');
+  const durMeta = document.getElementById('durMeta');
+  const scrubber = document.getElementById('scrubber');
+  const timeTxt = document.getElementById('timeTxt');
+  const playBtn = document.getElementById('playBtn');
+
+  function parseLines(raw) {
+    return raw.split(/\r?\n/).map(s => s.trim())
+      .filter(s => s && !/^\d+$/.test(s) && !/^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(s));
+  }
+
+  function updateScriptStats() {
+    const lines = parseLines(scriptBox.value);
+    const chars = lines.map(l => l.replace(/\*\*/g, '')).join('').length;
+    scriptStat.textContent = `${lines.length} 句 · ${chars} 字`;
+    const ok = state.engineReady && lines.length > 0;
+    preview3Btn.disabled = !ok;
+    synthAllBtn.disabled = !ok;
+  }
+
+  async function checkEngine() {
+    statusBar.className = 'statusBar st-bad';
+    statusTxt.textContent = '⏳ 正在连接本地 Vibe配音引擎...';
+    try {
+      const res = await fetch(`${API_BASE}/health`);
+      const data = await res.json();
+      if (!data.ok) throw new Error();
+      state.engineReady = true;
+      statusBar.className = 'statusBar st-ok';
+      statusTxt.textContent = `✅ 已直连本地配音引擎 (edge-tts ${data.version || ''})`;
+
+      const vRes = await fetch(`${API_BASE}/voices`);
+      const vData = await vRes.json();
+      if (Array.isArray(vData.voices) && vData.voices.length) {
+        const prev = voiceSelect.value;
+        voiceSelect.innerHTML = vData.voices.map(v => `<option value="${v.ShortName}">${v.FriendlyName || v.ShortName}</option>`).join('');
+        if ([...voiceSelect.options].some(o => o.value === prev)) voiceSelect.value = prev;
+      }
+    } catch {
+      state.engineReady = false;
+      statusBar.className = 'statusBar st-bad';
+      statusTxt.textContent = '❌ 未检测到 Vibe配音引擎.exe（仍可用无配音预览或导入本地MP3）';
+    }
+    updateScriptStats();
+  }
+
+  async function fetchSentenceMP3(text, voice, rate, pitch) {
+    const clean = text.replace(/\*\*/g, '');
+    const key = `${voice}|${rate}|${pitch}|${clean}`;
+    if (audioCache.has(key)) return audioCache.get(key).slice(0);
+    const res = await fetch(`${API_BASE}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: clean, voice, rate, pitch })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    audioCache.set(key, buf.slice(0));
+    return buf;
+  }
+
+  function trimSilence(floatArr, sr, doTrim) {
+    if (!doTrim || !floatArr.length) return floatArr;
+    const thr = 0.012;
+    let s = 0; while (s < floatArr.length && Math.abs(floatArr[s]) < thr) s++;
+    let e = floatArr.length - 1; while (e > s && Math.abs(floatArr[e]) < thr) e--;
+    if (e <= s) return floatArr.slice(0, Math.min(floatArr.length, Math.floor(0.1 * sr)));
+    const s0 = Math.max(0, s - Math.floor(0.015 * sr));
+    const s1 = Math.min(floatArr.length, e + Math.floor(0.025 * sr));
+    const out = floatArr.slice(s0, s1);
+    const fade = Math.min(Math.floor(0.005 * sr), Math.floor(out.length / 4));
+    for (let i = 0; i < fade; i++) {
+      out[i] *= i / fade;
+      out[out.length - 1 - i] *= i / fade;
+    }
+    return out;
+  }
+
+  async function synthesizeAndBind(isPreview3) {
+    const all = parseLines(scriptBox.value);
+    const lines = isPreview3 ? all.slice(0, 3) : all;
+    if (!lines.length) return;
+
+    pause();
+    preview3Btn.disabled = true;
+    synthAllBtn.disabled = true;
+    pWrap.classList.add('show');
+
+    ensureAudioCtx();
+    const voice = voiceSelect.value;
+    const rate = rateVal.textContent;
+    const pitch = pitchVal.textContent;
+    const gap1 = Number(gapFirstRange.value) / 1000;
+    const gapN = Number(gapRestRange.value) / 1000;
+    const doTrim = trimSelect.value === '1';
+
+    try {
+      const segs = [];
+      for (let i = 0; i < lines.length; i++) {
+        const pct = ((i + 1) / lines.length) * 85;
+        pFill.style.width = `${pct.toFixed(1)}%`;
+        pPct.textContent = `${Math.round(pct)}%`;
+        pTxt.textContent = `合成第 ${i + 1}/${lines.length} 句：${lines[i].replace(/\*\*/g, '').slice(0, 14)}...`;
+
+        const ab = await fetchSentenceMP3(lines[i], voice, rate, pitch);
+        const dec = await audioCtx.decodeAudioData(ab);
+        const mono = trimSilence(dec.getChannelData(0), dec.sampleRate, doTrim);
+        segs.push({ text: lines[i], samples: mono, sr: dec.sampleRate });
+      }
+
+      const sr = segs[0].sr;
+      let totalLen = 0;
+      const timeline = [];
+      for (let i = 0; i < segs.length; i++) {
+        const start = totalLen / sr;
+        totalLen += segs[i].samples.length;
+        const end = totalLen / sr;
+        timeline.push({ idx: i + 1, start, end, text: segs[i].text, autoProp: null });
+        if (i < segs.length - 1) totalLen += Math.round((i < 2 ? gap1 : gapN) * sr);
+      }
+
+      const tailLen = Math.round(1.5 * sr);
+      const merged = new Float32Array(totalLen + tailLen);
+      let cur = 0;
+      for (let i = 0; i < segs.length; i++) {
+        merged.set(segs[i].samples, cur);
+        cur += segs[i].samples.length;
+        if (i < segs.length - 1) cur += Math.round((i < 2 ? gap1 : gapN) * sr);
+      }
+      if (timeline.length) timeline[timeline.length - 1].end = (totalLen + tailLen) / sr;
+
+      assignSmartProps(timeline);
+
+      const aBuf = audioCtx.createBuffer(1, merged.length, sr);
+      aBuf.copyToChannel(merged, 0);
+
+      state.voiceSamples = merged;
+      state.voiceSr = sr;
+      state.audioBuffer = aBuf;
+      state.hasRealVoice = true;
+      state.cues = timeline;
+      state.duration = Math.max(1, merged.length / sr);
+      state.t = 0;
+
+      exportAudBtn.disabled = false;
+      pFill.style.width = '100%';
+      pPct.textContent = '100%';
+      pTxt.textContent = `✅ 合成并对齐完成（${state.duration.toFixed(1)}s），现在可直接极速导出真 MP4！`;
+
+      refreshTimelineUI();
+      seekTo(0);
+      play();
+    } catch (err) {
+      pTxt.textContent = `❌ 合成失败：${err.message}`;
+    } finally {
+      updateScriptStats();
+    }
+  }
+
+  // ==================== 极速离线 WebCodecs 导出真 MP4 (H.264 + AAC) ====================
+  let abortMp4Requested = false;
+
+  async function findSupportedVideoCodec(w, h, fps, bitrate) {
+    const list = [
+      'avc1.640034', 'avc1.640032', 'avc1.64002a', 'avc1.640028',
+      'avc1.4d0034', 'avc1.4d0032', 'avc1.4d002a', 'avc1.4d0028',
+      'avc1.42E02A', 'avc1.42E01E'
+    ];
+    for (const codec of list) {
+      const r = await VideoEncoder.isConfigSupported({ codec, width: w, height: h, bitrate, framerate: fps });
+      if (r.supported) return codec;
+    }
+    return null;
+  }
+
+  function setMp4Progress(pct, txt) {
+    mp4PFill.style.width = `${clamp(pct, 0, 100).toFixed(1)}%`;
+    mp4PPct.textContent = `${Math.round(pct)}%`;
+    mp4PTxt.textContent = txt;
+  }
+
+  exportMp4Btn.addEventListener('click', async () => {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') {
+      exportInfo.textContent = '❌ 当前环境不支持 WebCodecs 或未加载 mp4-muxer（请用新版 Chrome/Edge 联网打开，或点“导出独立 HTML”）。';
+      return;
+    }
+
+    pause();
+    abortMp4Requested = false;
+    state.isExportingMp4 = true;
+    exportMp4Btn.disabled = true;
+    abortMp4Btn.style.display = 'inline-flex';
+    abortMp4Btn.disabled = false;
+    mp4PWrap.classList.add('show');
+    exportInfo.textContent = '';
+
+    const W = state.W, H = state.H;
+    const fps = Number(document.getElementById('fpsSelect').value);
+    const bitrate = Number(document.getElementById('bitrateSelect').value);
+    const dur = state.duration;
+
+    try {
+      setMp4Progress(2, '正在检测 H.264 硬件编码器...');
+      const vCodec = await findSupportedVideoCodec(W, H, fps, bitrate);
+      if (!vCodec) throw new Error('当前设备不支持该分辨率 H.264 硬件编码');
+
+      let useAudio = false;
+      let mixPcm = null;
+      const sr = 44100;
+      if (typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {
+        const aSup = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 1, sampleRate: sr, bitrate: 128000 });
+        if (aSup.supported) {
+          setMp4Progress(5, '正在生成人声智能闪避混音音轨...');
+          mixPcm = await buildFinalMixPCM(sr);
+          useAudio = true;
+        }
+      }
+
+      const muxer = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: 'avc', width: W, height: H },
+        audio: useAudio ? { codec: 'aac', numberOfChannels: 1, sampleRate: sr } : undefined,
+        fastStart: 'in-memory'
+      });
+
+      let encErr = null;
+      const videoEncoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: e => { encErr = e; }
+      });
+      videoEncoder.configure({ codec: vCodec, width: W, height: H, bitrate, framerate: fps });
+
+      let audioEncoder = null;
+      if (useAudio && mixPcm) {
+        audioEncoder = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: e => { encErr = e; }
+        });
+        audioEncoder.configure({ codec: 'mp4a.40.2', numberOfChannels: 1, sampleRate: sr, bitrate: 128000 });
+
+        const chunkSize = 1024;
+        for (let off = 0; off < mixPcm.length; off += chunkSize) {
+          if (abortMp4Requested) throw new Error('已取消导出');
+          while (audioEncoder.encodeQueueSize > 32) await new Promise(r => setTimeout(r, 2));
+          const end = Math.min(mixPcm.length, off + chunkSize);
+          const ad = new AudioData({
+            format: 'f32', sampleRate: sr, numberOfFrames: end - off,
+            numberOfChannels: 1, timestamp: Math.round((off / sr) * 1_000_000),
+            data: mixPcm.subarray(off, end)
+          });
+          audioEncoder.encode(ad);
+          ad.close();
+        }
+      }
+
+      const totalFrames = Math.round(dur * fps);
+      const frameDurUs = Math.round(1_000_000 / fps);
+      const t0 = performance.now();
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (abortMp4Requested) {
+          videoEncoder.close();
+          if (audioEncoder) audioEncoder.close();
+          throw new Error('用户已中止导出');
+        }
+        if (encErr) throw encErr;
+        while (videoEncoder.encodeQueueSize > 5) await new Promise(r => setTimeout(r, 3));
+
+        const t = i / fps;
+        renderFrame(t);
+
+        const vf = new VideoFrame(canvas, { timestamp: Math.round(t * 1_000_000), duration: frameDurUs });
+        videoEncoder.encode(vf, { keyFrame: i % (fps * 2) === 0 });
+        vf.close();
+
+        if (i % 8 === 0 || i === totalFrames - 1) {
+          const elap = Math.max(0.05, (performance.now() - t0) / 1000);
+          const speed = (i + 1) / elap;
+          const eta = Math.max(0, (totalFrames - i - 1) / speed);
+          setMp4Progress(8 + ((i + 1) / totalFrames) * 89, `极速压制中：${i + 1}/${totalFrames} 帧 (${speed.toFixed(0)} fps · 剩 ${eta.toFixed(1)}s)`);
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      setMp4Progress(98, '正在封装 MP4 文件...');
+      await videoEncoder.flush();
+      videoEncoder.close();
+      if (audioEncoder) { await audioEncoder.flush(); audioEncoder.close(); }
+      muxer.finalize();
+
+      const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+      const ratioTag = state.aspect.replace(':', 'x');
+      const fileName = `Vibe动态故事_${ratioTag}_${Math.round(dur)}s.mp4`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      a.click();
+
+      const cost = ((performance.now() - t0) / 1000).toFixed(1);
+      setMp4Progress(100, `✅ 导出成功！用时仅 ${cost} 秒 · 体积 ${(blob.size / 1024 / 1024).toFixed(1)} MB`);
+      exportInfo.textContent = `🎉 真 MP4 已保存（${fileName}），可直接在 Windows / 手机 / 剪映播放，零花屏！`;
+    } catch (err) {
+      setMp4Progress(0, `⚠️ ${err.message}`);
+      if (!abortMp4Requested) exportInfo.textContent = `导出异常：${err.message}`;
+    } finally {
+      state.isExportingMp4 = false;
+      exportMp4Btn.disabled = false;
+      abortMp4Btn.style.display = 'none';
+      renderFrame(state.t);
+    }
+  });
+
+  abortMp4Btn.addEventListener('click', () => {
+    abortMp4Requested = true;
+    abortMp4Btn.disabled = true;
+  });
+
+  // ==================== 导出独立 HTML ====================
+  function floatToInt16B64(f32) {
+    if (!f32 || !f32.length) return '';
+    const u8 = new Uint8Array(f32.length * 2);
+    const dv = new DataView(u8.buffer);
+    for (let i = 0; i < f32.length; i++) {
+      const s = clamp(f32[i], -1, 1);
+      dv.setInt16(i * 2, s < 0 ? s * 32768 : s * 32767, true);
+    }
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  }
+
+  exportHtmlBtn.addEventListener('click', async () => {
+    exportInfo.textContent = '正在打包独立动画 HTML...';
+    let b64Voice = '';
+    const outSr = 22050;
+    if (state.voiceSamples && state.voiceSamples.length > 0) {
+      const off = new OfflineAudioContext(1, Math.ceil(state.duration * outSr), outSr);
+      const b = off.createBuffer(1, state.voiceSamples.length, state.voiceSr);
+      b.getChannelData(0).set(state.voiceSamples);
+      const src = off.createBufferSource();
+      src.buffer = b;
+      src.connect(off.destination);
+      src.start(0);
+      const res = await off.startRendering();
+      b64Voice = floatToInt16B64(res.getChannelData(0));
+    }
+
+    const bakedState = {
+      aspect: state.aspect, W: state.W, H: state.H,
+      theme: state.theme, propMode: state.propMode, hlMode: state.hlMode,
+      animStyle: state.animStyle, accent: state.accent, fontScale: state.fontScale,
+      fxLevel: state.fxLevel, bgmStyle: state.bgmStyle, bgmVol: state.bgmVol,
+      cues: state.cues, duration: state.duration, voiceSr: outSr
+    };
+
+    const fnPack = [
+      createRNG, clamp, lerp, mapRange, easeOutCubic, easeOutBack, makePattern,
+      roundRect, drawGlow, drawPropCard, drawSpectrum, findActiveProp, parseHighlights,
+      wrapStyledText, drawDynamicText, findCueIdx, computeAudioSpectrumAt, renderCinema,
+      renderDetective, renderPoster, renderVoid, renderChat, renderFrame, buildBgmPCM
+    ].map(f => f.toString()).join('\n\n');
+
+    const closeTag = '<' + '/script>';
+    const docHtml = `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Vibe 独立故事成片</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#09090c;display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+  canvas{max-width:100vw;max-height:100vh;width:auto;height:auto;display:block}
+  #startOverlay{position:fixed;inset:0;background:rgba(10,10,14,0.86);color:#f5a623;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;cursor:pointer;z-index:10}
+  #startOverlay.hidden,.hide-ui #startOverlay{display:none!important}
+</style></head><body>
+<canvas id="stage" width="${state.W}" height="${state.H}"></canvas>
+<div id="startOverlay">▶ 点击播放有声动态故事</div>
+<script>
+(() => {
+  'use strict';
+  const FONT = ${JSON.stringify(FONT)};
+  const SERIF = ${JSON.stringify(SERIF)};
+  const PROP_HOLD_SEC = ${PROP_HOLD_SEC};
+  const AUTO_NUM_RE = /([零一二两三四五六七八九十百千万\\d]+(?:万|千|百|十)?(?:块钱|块|元|分钟|秒|小时|天|年|个月|次|条|张|份))/g;
+  const DFT_N = 64, DFT_BINS = 32;
+  const COS_TAB = new Float32Array(DFT_BINS * DFT_N);
+  const SIN_TAB = new Float32Array(DFT_BINS * DFT_N);
+  for (let k = 0; k < DFT_BINS; k++) {
+    for (let n = 0; n < DFT_N; n++) {
+      const ang = (2 * Math.PI * (k + 1) * n) / DFT_N;
+      COS_TAB[k * DFT_N + n] = Math.cos(ang);
+      SIN_TAB[k * DFT_N + n] = Math.sin(ang);
+    }
+  }
+  const state = Object.assign(${JSON.stringify(bakedState)}, {
+    t: 0, playing: false, isExportingMp4: false, voiceEnergy: 0,
+    spectrum: new Array(32).fill(0), voiceSamples: null
+  });
+  const B64_VOICE = "${b64Voice}";
+  if (B64_VOICE) {
+    const bin = atob(B64_VOICE);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dv = new DataView(bytes.buffer);
+    const f32 = new Float32Array(bytes.length / 2);
+    for (let i = 0; i < f32.length; i++) f32[i] = dv.getInt16(i * 2, true) / 32768;
+    state.voiceSamples = f32;
+  }
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ${fnPack}
+  const filmGrain = makePattern(256, 202699, 20, false);
+  const paperGrain = makePattern(256, 88123, 34, true);
+
+  function renderAudioSync(sr) {
+    const n = Math.floor(state.duration * sr);
+    const out = new Float32Array(n);
+    const bgm = buildBgmPCM(state.bgmStyle, state.duration, sr);
+    const baseBgm = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+    if (!state.voiceSamples) {
+      for (let i = 0; i < n; i++) out[i] = Math.tanh(bgm[i] * baseBgm);
+      return out;
+    }
+    const ratio = state.voiceSr / sr;
+    for (let i = 0; i < n; i++) {
+      const si = Math.floor(i * ratio);
+      const v = si < state.voiceSamples.length ? state.voiceSamples[si] : 0;
+      out[i] = Math.tanh(v * 0.96 + bgm[i] * baseBgm * 0.65);
+    }
+    return out;
+  }
+
+  window.__duration = state.duration;
+  window.__seekTo = t => { state.t = clamp(Number(t)||0, 0, state.duration); renderFrame(state.t); return canvas; };
+  window.__getCanvas = () => canvas;
+  window.__setExportMode = on => { if (on) document.body.classList.add('hide-ui'); else document.body.classList.remove('hide-ui'); };
+  window.__renderAudio = (sr = 44100) => renderAudioSync(sr);
+
+  const ov = document.getElementById('startOverlay');
+  let ac = null, src = null, tStart = 0;
+  ov.addEventListener('click', () => {
+    ov.classList.add('hidden');
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const pcm = renderAudioSync(ac.sampleRate);
+    const buf = ac.createBuffer(1, pcm.length, ac.sampleRate);
+    buf.copyToChannel(pcm, 0);
+    src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+    src.start(0); tStart = ac.currentTime; state.playing = true;
+  });
+  function loop() {
+    if (state.playing && ac) {
+      state.t = ac.currentTime - tStart;
+      if (state.t >= state.duration) { state.t = state.duration; state.playing = false; }
+      renderFrame(state.t);
+    }
+    requestAnimationFrame(loop);
+  }
+  renderFrame(0);
+  requestAnimationFrame(loop);
+})();
+${closeTag}</body></html>`;
+
+    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Vibe独立动画成片_${state.aspect.replace(':', 'x')}_${Math.round(state.duration)}s.html`;
+    a.click();
+    exportInfo.textContent = '✅ 已导出独立动画 HTML！可直接打开播放，也可拖进你的【导出视频工具Pro.html】做二次导出。';
+  });
+
+  // ==================== 纯音频导出 ====================
+  function encodeWav(samples, sr) {
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    wStr(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); wStr(8, 'WAVE');
+    wStr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    wStr(36, 'data'); v.setUint32(40, samples.length * 2, true);
+    let off = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = clamp(samples[i], -1, 1);
+      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+    return new Blob([v], { type: 'audio/wav' });
+  }
+
+  exportAudBtn.addEventListener('click', () => {
+    if (!state.voiceSamples) return;
+    let blob, ext = '.wav';
+    if (typeof lamejs !== 'undefined' && lamejs.Mp3Encoder) {
+      try {
+        const enc = new lamejs.Mp3Encoder(1, state.voiceSr, 128);
+        const i16 = new Int16Array(state.voiceSamples.length);
+        for (let i = 0; i < i16.length; i++) {
+          const s = clamp(state.voiceSamples[i], -1, 1);
+          i16[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+        }
+        const chunks = [];
+        for (let i = 0; i < i16.length; i += 1152) {
+          const b = enc.encodeBuffer(i16.subarray(i, i + 1152));
+          if (b.length) chunks.push(new Uint8Array(b));
+        }
+        const t = enc.flush();
+        if (t.length) chunks.push(new Uint8Array(t));
+        blob = new Blob(chunks, { type: 'audio/mp3' });
+        ext = '.mp3';
+      } catch {}
+    }
+    if (!blob) blob = encodeWav(state.voiceSamples, state.voiceSr);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Vibe故事配音_${state.duration.toFixed(1)}s${ext}`;
+    a.click();
+  });
+
+  // ==================== 播放、缩放适配与事件绑定 ====================
+  function resizeShell() {
+    const area = document.getElementById('stageArea');
+    const shell = document.getElementById('canvasShell');
+    const aw = area.clientWidth - (document.body.classList.contains('pure-mode') ? 0 : 36);
+    const ah = area.clientHeight - (document.body.classList.contains('pure-mode') ? 0 : 76);
+    const ratio = state.W / state.H;
+    let w = aw, h = w / ratio;
+    if (h > ah) { h = ah; w = h * ratio; }
+    shell.style.width = `${Math.max(120, Math.floor(w))}px`;
+    shell.style.height = `${Math.max(120, Math.floor(h))}px`;
+  }
+  window.addEventListener('resize', resizeShell);
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  let lastTlIdx = -1;
+  function updateUI() {
+    scrubber.max = state.duration.toFixed(2);
+    scrubber.value = state.t.toFixed(2);
+    timeTxt.textContent = `${formatMMSS(state.t)} / ${formatMMSS(state.duration)}`;
+    playBtn.textContent = state.playing ? '⏸ 暂停' : '▶ 播放';
+
+    const cur = findCueIdx(state.t);
+    if (cur !== lastTlIdx) {
+      lastTlIdx = cur;
+      const rows = tlBox.children;
+      for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('cur', i === cur);
+      if (rows[cur]) rows[cur].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function refreshTimelineUI() {
+    durMeta.textContent = `总长 ${formatMMSS(state.duration)}`;
+    tlBox.innerHTML = '';
+    state.cues.forEach((c, i) => {
+      const div = document.createElement('div');
+      div.className = 'tlRow';
+      div.innerHTML = `<span class="tlT">${c.start.toFixed(1)}s</span><span class="tlTxt">${i + 1}. ${c.text.replace(/\*\*/g, '')}</span>`;
+      div.addEventListener('click', () => seekTo(c.start + 0.01));
+      tlBox.appendChild(div);
+    });
+    updateUI();
+  }
+
+  function buildSilentDemoCues() {
+    const lines = parseLines(scriptBox.value);
+    if (!lines.length) return;
+    const totalChars = lines.reduce((a, b) => a + b.replace(/\*\*/g, '').length, 0) || 1;
+    const estDur = Math.max(15, totalChars / 5.2);
+    let cur = 0;
+    state.cues = lines.map((txt, i) => {
+      const len = Math.max(4, txt.replace(/\*\*/g, '').length);
+      const d = (len / totalChars) * estDur;
+      const obj = { idx: i + 1, start: cur, end: cur + d, text: txt, autoProp: null };
+      cur += d;
+      return obj;
+    });
+    assignSmartProps(state.cues);
+    state.duration = estDur;
+    state.hasRealVoice = false;
+    state.voiceSamples = null;
+    state.audioBuffer = null;
+    refreshTimelineUI();
+  }
+
+  function play() {
+    if (!state.cues.length) buildSilentDemoCues();
+    if (state.t >= state.duration - 0.05) state.t = 0;
+    state.playing = true;
+    startAudioNodes(state.t);
+    updateUI();
+  }
+
+  function pause() {
+    state.playing = false;
+    stopAudioNodes();
+    updateUI();
+  }
+
+  function seekTo(sec) {
+    state.t = clamp(sec, 0, state.duration);
+    renderFrame(state.t);
+    updateUI();
+    if (state.playing) startAudioNodes(state.t);
+  }
+
+  document.querySelectorAll('[data-aspect]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-aspect]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.aspect = btn.dataset.aspect;
+      state.W = state.aspect === '9:16' ? 1080 : 1920;
+      state.H = state.aspect === '9:16' ? 1920 : 1080;
+      canvas.width = state.W;
+      canvas.height = state.H;
+      resizeShell();
+      renderFrame(state.t);
+    });
+  });
+
+  document.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.theme = btn.dataset.theme;
+      renderFrame(state.t);
+    });
+  });
+
+  scriptBox.addEventListener('input', updateScriptStats);
+  document.getElementById('applyDemoBtn').addEventListener('click', () => {
+    scriptBox.value = SAMPLE_STORY.join('\n');
+    updateScriptStats();
+    buildSilentDemoCues();
+    seekTo(0);
+  });
+
+  document.getElementById('txtInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const raw = await f.text();
+    if (f.name.toLowerCase().endsWith('.srt')) {
+      const blocks = raw.replace(/\r/g, '').trim().split(/\n\s*\n/);
+      const toS = s => { const m = s.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? (+m[1])*3600+(+m[2])*60+(+m[3])+(+m[4])/1000 : 0; };
+      const parsed = [];
+      for (const b of blocks) {
+        const ls = b.split('\n'); const ti = ls.findIndex(l => l.includes('-->'));
+        if (ti < 0) continue;
+        const [a, z] = ls[ti].split('-->');
+        const txt = ls.slice(ti + 1).join(' ').trim();
+        if (txt) parsed.push({ idx: parsed.length + 1, start: toS(a), end: toS(z), text: txt, autoProp: null });
+      }
+      if (parsed.length) {
+        assignSmartProps(parsed);
+        scriptBox.value = parsed.map(x => x.text).join('\n');
+        state.cues = parsed;
+        state.duration = Math.max(state.duration, parsed[parsed.length - 1].end + 0.5);
+        refreshTimelineUI();
+      }
+    } else {
+      scriptBox.value = raw;
+      buildSilentDemoCues();
+    }
+    updateScriptStats();
+  });
+
+  document.getElementById('localAudioInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    ensureAudioCtx();
+    const ab = await f.arrayBuffer();
+    const dec = await audioCtx.decodeAudioData(ab);
+    state.audioBuffer = dec;
+    state.voiceSamples = dec.getChannelData(0);
+    state.voiceSr = dec.sampleRate;
+    state.hasRealVoice = true;
+    state.duration = dec.duration;
+    const lines = parseLines(scriptBox.value);
+    if (lines.length) {
+      const totalC = lines.reduce((a, b) => a + b.replace(/\*\*/g, '').length, 0) || 1;
+      let c = 0;
+      state.cues = lines.map((txt, i) => {
+        const d = (Math.max(4, txt.replace(/\*\*/g, '').length) / totalC) * state.duration;
+        const o = { idx: i + 1, start: c, end: c + d, text: txt, autoProp: null };
+        c += d; return o;
+      });
+      assignSmartProps(state.cues);
+    }
+    exportAudBtn.disabled = false;
+    refreshTimelineUI();
+    seekTo(0);
+  });
+
+  rateRange.addEventListener('input', () => { const v = +rateRange.value; rateVal.textContent = v >= 0 ? `+${v}%` : `${v}%`; });
+  pitchRange.addEventListener('input', () => { const v = +pitchRange.value; pitchVal.textContent = v >= 0 ? `+${v}Hz` : `${v}Hz`; });
+  gapFirstRange.addEventListener('input', () => { gapFirstVal.textContent = `${gapFirstRange.value} ms`; });
+  gapRestRange.addEventListener('input', () => { gapRestVal.textContent = `${gapRestRange.value} ms`; });
+  trimSelect.addEventListener('change', () => { trimVal.textContent = trimSelect.value === '1' ? '开启' : '关闭'; });
+
+  document.getElementById('propModeSelect').addEventListener('change', e => { state.propMode = e.target.value; renderFrame(state.t); });
+  document.getElementById('hlModeSelect').addEventListener('change', e => { state.hlMode = e.target.value; renderFrame(state.t); });
+  document.getElementById('animStyle').addEventListener('change', e => { state.animStyle = e.target.value; renderFrame(state.t); });
+  document.getElementById('accentSelect').addEventListener('change', e => { state.accent = e.target.value; renderFrame(state.t); });
+  document.getElementById('fontScaleRange').addEventListener('input', e => {
+    state.fontScale = +e.target.value;
+    document.getElementById('scaleVal').textContent = `${state.fontScale.toFixed(2)}x`;
+    renderFrame(state.t);
+  });
+  document.getElementById('fxSelect').addEventListener('change', e => { state.fxLevel = e.target.value; renderFrame(state.t); });
+  document.getElementById('bgmSelect').addEventListener('change', e => {
+    state.bgmStyle = e.target.value;
+    if (bgmGain) bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+    if (state.playing) startAudioNodes(state.t);
+  });
+  document.getElementById('bgmVolRange').addEventListener('input', e => {
+    state.bgmVol = (+e.target.value) / 100;
+    document.getElementById('bgmVolVal').textContent = `${e.target.value}%`;
+    if (bgmGain) bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;
+  });
+
+  preview3Btn.addEventListener('click', () => synthesizeAndBind(true));
+  synthAllBtn.addEventListener('click', () => synthesizeAndBind(false));
+  document.getElementById('silentPreviewBtn').addEventListener('click', () => { buildSilentDemoCues(); seekTo(0); play(); });
+  document.getElementById('retryBtn').addEventListener('click', checkEngine);
+
+  playBtn.addEventListener('click', () => (state.playing ? pause() : play()));
+  scrubber.addEventListener('input', e => seekTo(parseFloat(e.target.value)));
+  document.getElementById('pureBtn').addEventListener('click', () => { document.body.classList.add('pure-mode'); resizeShell(); });
+  document.getElementById('exitPureBtn').addEventListener('click', () => { document.body.classList.remove('pure-mode'); resizeShell(); });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('pure-mode')) {
+      document.body.classList.remove('pure-mode'); resizeShell();
+    }
+  });
+
+  let lastTs = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+
+    if (state.playing && !state.isExportingMp4) {
+      if (state.hasRealVoice && audioCtx) {
+        state.t = playOffsetSec + (audioCtx.currentTime - playStartCtxTime);
+      } else {
+        state.t += dt;
+      }
+      if (state.t >= state.duration) {
+        state.t = state.duration;
+        pause();
+      }
+      updateUI();
+      renderFrame(state.t);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  scriptBox.value = SAMPLE_STORY.join('\n');
+  updateScriptStats();
+  buildSilentDemoCues();
+  resizeShell();
+  renderFrame(0);
+  checkEngine();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
+
+<!--<!DOCTYPE html>-->
+<!--<html lang="zh-CN">-->
+<!--<head>-->
+<!--<meta charset="UTF-8" />-->
+<!--<meta name="viewport" content="width=device-width, initial-scale=1.0" />-->
+<!--<title>Vibe 有声故事工作台 Pro（配音 + 6套动态文字 + 极速直出真MP4）</title>-->
+<!--<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.0/lame.min.js"></script>-->
+<!--<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js"></script>-->
+<!--<style>-->
+<!--  :root {-->
+<!--    &#45;&#45;bg: #0a0a0e;-->
+<!--    &#45;&#45;panel: #14141c;-->
+<!--    &#45;&#45;card: #1d1d28;-->
+<!--    &#45;&#45;border: rgba(255, 255, 255, 0.1);-->
+<!--    &#45;&#45;amber: #f59e0b;-->
+<!--    &#45;&#45;red: #ef4444;-->
+<!--    &#45;&#45;green: #10b981;-->
+<!--    &#45;&#45;cream: #f4f4f5;-->
+<!--    &#45;&#45;muted: #9ca3af;-->
+<!--  }-->
+<!--  * { box-sizing: border-box; margin: 0; padding: 0; }-->
+<!--  html, body {-->
+<!--    width: 100%; height: 100%; overflow: hidden;-->
+<!--    background: var(&#45;&#45;bg); color: var(&#45;&#45;cream);-->
+<!--    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;-->
+<!--  }-->
+<!--  #app { display: flex; width: 100%; height: 100%; }-->
+
+<!--  #stageArea {-->
+<!--    flex: 1; min-width: 0; min-height: 0; height: 100%;-->
+<!--    display: flex; flex-direction: column; align-items: center; justify-content: center;-->
+<!--    background: radial-gradient(circle at center, #1b182a 0%, #07070a 100%);-->
+<!--    padding: 18px; position: relative;-->
+<!--  }-->
+<!--  #canvasShell {-->
+<!--    position: relative; background: #111014; border-radius: 10px;-->
+<!--    overflow: hidden; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);-->
+<!--    border: 1px solid rgba(255,255,255,0.08);-->
+<!--  }-->
+<!--  canvas { width: 100%; height: 100%; display: block; }-->
+
+<!--  #stageFloatBar {-->
+<!--    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);-->
+<!--    display: flex; align-items: center; gap: 10px;-->
+<!--    background: rgba(15, 15, 22, 0.86); border: 1px solid rgba(255,255,255,0.14);-->
+<!--    padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(8px);-->
+<!--    font-size: 12px; font-variant-numeric: tabular-nums; z-index: 10;-->
+<!--  }-->
+<!--  #stageFloatBar input[type="range"] { width: 180px; accent-color: var(&#45;&#45;amber); cursor: pointer; }-->
+
+<!--  body.pure-mode #controlPanel { display: none; }-->
+<!--  body.pure-mode #stageFloatBar { display: none; }-->
+<!--  body.pure-mode #stageArea { padding: 0; background: #000; }-->
+<!--  body.pure-mode #canvasShell { border-radius: 0; border: none; box-shadow: none; }-->
+<!--  #exitPureBtn {-->
+<!--    display: none; position: fixed; top: 14px; right: 14px; z-index: 99;-->
+<!--    padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);-->
+<!--    background: rgba(15,15,20,0.7); color: #fff; font-size: 12px; cursor: pointer; opacity: 0.35;-->
+<!--  }-->
+<!--  #exitPureBtn:hover { opacity: 1; }-->
+<!--  body.pure-mode #exitPureBtn { display: block; }-->
+
+<!--  #controlPanel {-->
+<!--    width: 475px; height: 100%; overflow-y: auto;-->
+<!--    background: var(&#45;&#45;panel); border-left: 1px solid var(&#45;&#45;border);-->
+<!--    padding: 14px 16px 44px; display: flex; flex-direction: column; gap: 11px;-->
+<!--  }-->
+<!--  .headerRow { display: flex; align-items: center; justify-content: space-between; }-->
+<!--  .headerRow h1 { font-size: 16.5px; font-weight: 800; color: var(&#45;&#45;amber); }-->
+<!--  .statusBar {-->
+<!--    display: flex; align-items: center; justify-content: space-between; gap: 8px;-->
+<!--    padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;-->
+<!--  }-->
+<!--  .st-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }-->
+<!--  .st-bad { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }-->
+
+<!--  .sec {-->
+<!--    background: var(&#45;&#45;card); border: 1px solid var(&#45;&#45;border);-->
+<!--    border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 9px;-->
+<!--  }-->
+<!--  .secHead {-->
+<!--    display: flex; justify-content: space-between; align-items: center;-->
+<!--    font-size: 12px; font-weight: 700; color: #e4e4e7;-->
+<!--  }-->
+<!--  .secHead small { color: var(&#45;&#45;muted); font-weight: 500; font-size: 11px; }-->
+
+<!--  .segRow { display: flex; gap: 6px; }-->
+<!--  .segBtn {-->
+<!--    flex: 1; padding: 7px 6px; border-radius: 8px; border: 1px solid var(&#45;&#45;border);-->
+<!--    background: rgba(255,255,255,0.04); color: var(&#45;&#45;muted);-->
+<!--    font-size: 12px; font-weight: 700; cursor: pointer; text-align: center;-->
+<!--  }-->
+<!--  .segBtn.active {-->
+<!--    background: rgba(245, 158, 11, 0.18); border-color: var(&#45;&#45;amber); color: var(&#45;&#45;amber);-->
+<!--  }-->
+
+<!--  .themeGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }-->
+<!--  .tCard {-->
+<!--    padding: 8px 9px; border-radius: 9px; border: 1.5px solid var(&#45;&#45;border);-->
+<!--    background: rgba(255,255,255,0.025); color: var(&#45;&#45;cream);-->
+<!--    text-align: left; cursor: pointer; transition: all 0.15s;-->
+<!--  }-->
+<!--  .tCard strong { display: block; font-size: 12px; margin-bottom: 2px; }-->
+<!--  .tCard span { font-size: 10.5px; color: var(&#45;&#45;muted); }-->
+<!--  .tCard.active { border-color: var(&#45;&#45;amber); background: rgba(245, 158, 11, 0.15); }-->
+
+<!--  textarea {-->
+<!--    width: 100%; height: 124px; padding: 10px; border-radius: 9px;-->
+<!--    border: 1px solid var(&#45;&#45;border); background: #0d0d13; color: var(&#45;&#45;cream);-->
+<!--    font-size: 12.5px; line-height: 1.6; resize: vertical; font-family: inherit;-->
+<!--  }-->
+
+<!--  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }-->
+<!--  .field {-->
+<!--    background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06);-->
+<!--    border-radius: 9px; padding: 8px 9px;-->
+<!--  }-->
+<!--  .field label {-->
+<!--    display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; margin-bottom: 5px;-->
+<!--  }-->
+<!--  .field label b { color: var(&#45;&#45;amber); }-->
+<!--  .field select, .field input[type="range"] { width: 100%; }-->
+<!--  .field select {-->
+<!--    padding: 5px 7px; border-radius: 6px; background: #0d0d13; color: #fff;-->
+<!--    border: 1px solid rgba(255,255,255,0.16); font-size: 11.5px;-->
+<!--  }-->
+<!--  .field input[type="range"] { accent-color: var(&#45;&#45;amber); cursor: pointer; }-->
+
+<!--  .btnRow { display: flex; gap: 7px; flex-wrap: wrap; }-->
+<!--  .btn {-->
+<!--    padding: 9px 12px; border-radius: 9px; border: 1px solid var(&#45;&#45;border);-->
+<!--    background: rgba(255,255,255,0.08); color: #fff;-->
+<!--    font-size: 12px; font-weight: 700; cursor: pointer;-->
+<!--    display: inline-flex; align-items: center; justify-content: center; gap: 5px;-->
+<!--  }-->
+<!--  .btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); }-->
+<!--  .btn:disabled { opacity: 0.42; cursor: not-allowed; }-->
+<!--  .btn.amber { background: var(&#45;&#45;amber); color: #16110d; border-color: var(&#45;&#45;amber); font-weight: 800; }-->
+<!--  .btn.grad { background: linear-gradient(90deg, #ff3b6b, #ffd166); color: #140f24; border: none; font-weight: 800; }-->
+<!--  .btn.green { background: var(&#45;&#45;green); color: #052e16; border: none; font-weight: 800; }-->
+<!--  .btn.blue { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }-->
+<!--  .btn.red { background: rgba(239,68,68,0.22); border-color: var(&#45;&#45;red); color: #fecaca; }-->
+<!--  .btn.mini { padding: 4px 10px; font-size: 11px; border-radius: 999px; }-->
+
+<!--  .pWrap { display: none; flex-direction: column; gap: 5px; }-->
+<!--  .pWrap.show { display: flex; }-->
+<!--  .pBar { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }-->
+<!--  .pFill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b); transition: width 0.08s; }-->
+<!--  .pTxt { font-size: 11px; color: #cbd5e1; display: flex; justify-content: space-between; }-->
+
+<!--  .tlBox {-->
+<!--    max-height: 120px; overflow-y: auto; background: #0d0d13;-->
+<!--    border: 1px solid var(&#45;&#45;border); border-radius: 8px; padding: 6px;-->
+<!--    font-size: 11px; display: flex; flex-direction: column; gap: 3px;-->
+<!--  }-->
+<!--  .tlRow {-->
+<!--    display: flex; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: pointer; color: var(&#45;&#45;muted);-->
+<!--  }-->
+<!--  .tlRow:hover { background: rgba(255,255,255,0.05); }-->
+<!--  .tlRow.cur { background: rgba(245, 158, 11, 0.2); color: #fff; font-weight: 700; }-->
+<!--  .tlT { color: var(&#45;&#45;amber); font-variant-numeric: tabular-nums; flex-shrink: 0; }-->
+<!--  .tlTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }-->
+
+<!--  @media (max-width: 960px) {-->
+<!--    html, body { overflow: auto; }-->
+<!--    #app { flex-direction: column; height: auto; }-->
+<!--    #stageArea { height: 62vh; }-->
+<!--    #controlPanel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(&#45;&#45;border); }-->
+<!--  }-->
+<!--</style>-->
+<!--</head>-->
+<!--<body>-->
+
+<!--<button id="exitPureBtn">退出纯净模式 (ESC)</button>-->
+
+<!--<div id="app">-->
+<!--  <div id="stageArea">-->
+<!--    <div id="canvasShell">-->
+<!--      <canvas id="stage" width="1080" height="1920"></canvas>-->
+<!--    </div>-->
+<!--    <div id="stageFloatBar">-->
+<!--      <button class="btn mini amber" id="playBtn">▶ 播放</button>-->
+<!--      <input type="range" id="scrubber" min="0" max="60" step="0.02" value="0" />-->
+<!--      <span id="timeTxt">00:00 / 00:00</span>-->
+<!--    </div>-->
+<!--  </div>-->
+
+<!--  <div id="controlPanel">-->
+<!--    <div class="headerRow">-->
+<!--      <h1>🎬 Vibe 配音 + 极速真MP4工坊</h1>-->
+<!--      <button class="btn mini" id="retryBtn">重连引擎</button>-->
+<!--    </div>-->
+
+<!--    <div id="statusBar" class="statusBar st-bad">-->
+<!--      <span id="statusTxt">⏳ 正在连接本地 Vibe配音引擎 (127.0.0.1:8765)...</span>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; 1. 画幅与动态排版皮肤 &ndash;&gt;-->
+<!--    <div class="sec">-->
+<!--      <div class="secHead">1. 画幅比例 & 6套动态文字皮肤 <small>支持播放中热切换</small></div>-->
+<!--      <div class="segRow" id="aspectRow">-->
+<!--        <button class="segBtn active" data-aspect="9:16">📱 9:16 竖屏 (1080×1920)</button>-->
+<!--        <button class="segBtn" data-aspect="16:9">🖥 16:9 横屏 (1920×1080)</button>-->
+<!--      </div>-->
+<!--      <div class="themeGrid" id="themeGrid">-->
+<!--        <button class="tCard active" data-theme="cinema">-->
+<!--          <strong>电影滚屏聚光灯</strong><span>3D台本滚动 + 暖灯呼吸</span>-->
+<!--        </button>-->
+<!--        <button class="tCard" data-theme="detective">-->
+<!--          <strong>悬疑物证档案</strong><span>牛皮纸 + 自动掉落证物卡</span>-->
+<!--        </button>-->
+<!--        <button class="tCard" data-theme="poster">-->
+<!--          <strong>暴力大字报撞击</strong><span>黑红反色爆破 + 强震感</span>-->
+<!--        </button>-->
+<!--        <button class="tCard" data-theme="void">-->
+<!--          <strong>3D 纵深记忆星海</strong><span>文字冲出深空 + 声纹光柱</span>-->
+<!--        </button>-->
+<!--        <button class="tCard" data-theme="chat">-->
+<!--          <strong>深夜微信剧场</strong><span>拟物对话气泡 + 来电红警</span>-->
+<!--        </button>-->
+<!--        <button class="tCard" data-theme="auto">-->
+<!--          <strong>⚡ 四幕智能混剪</strong><span>随剧情进度自动切4种画风</span>-->
+<!--        </button>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; 2. 故事文稿 &ndash;&gt;-->
+<!--    <div class="sec">-->
+<!--      <div class="secHead">-->
+<!--        2. 放入故事文稿（一行一句）-->
+<!--        <small id="scriptStat">0 句 · 0 字</small>-->
+<!--      </div>-->
+<!--      <div class="btnRow">-->
+<!--        <label class="btn mini blue" style="border-style:dashed;">-->
+<!--          📂 上传 .txt/.srt <input type="file" id="txtInput" accept=".txt,.srt" hidden />-->
+<!--        </label>-->
+<!--        <button class="btn mini" id="applyDemoBtn">载入样例故事</button>-->
+<!--        <span style="font-size:11px; color:var(&#45;&#45;muted);">用 **词** 强制放大红批</span>-->
+<!--      </div>-->
+<!--      <textarea id="scriptBox" placeholder="把一行一句的故事文稿粘贴到这里..."></textarea>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; 3. 配音参数（直连 edge-tts） &ndash;&gt;-->
+<!--    <div class="sec">-->
+<!--      <div class="secHead">3. 一键配音参数（自动生成毫秒级对齐轴）</div>-->
+<!--      <div class="grid2">-->
+<!--        <div class="field">-->
+<!--          <label><span>解说音色</span></label>-->
+<!--          <select id="voiceSelect">-->
+<!--            <option value="zh-CN-YunxiNeural">云希 · 热门解说男声</option>-->
+<!--            <option value="zh-CN-YunjianNeural">云健 · 激昂干脆男声</option>-->
+<!--            <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然女声</option>-->
+<!--            <option value="zh-CN-XiaoyiNeural">晓伊 · 灵动干脆女声</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>全局语速</span><b id="rateVal">+20%</b></label>-->
+<!--          <input type="range" id="rateRange" min="-10" max="55" step="5" value="20" />-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>音调微调</span><b id="pitchVal">+0Hz</b></label>-->
+<!--          <input type="range" id="pitchRange" min="-15" max="15" step="1" value="0" />-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>剪除句尾静音</span><b id="trimVal">开启</b></label>-->
+<!--          <select id="trimSelect">-->
+<!--            <option value="1" selected>开启 · 自动剪除拖沓空白</option>-->
+<!--            <option value="0">关闭 · 保留原句尾空白</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>前3句间隔</span><b id="gapFirstVal">140 ms</b></label>-->
+<!--          <input type="range" id="gapFirstRange" min="0" max="600" step="10" value="140" />-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>后续每句间隔</span><b id="gapRestVal">200 ms</b></label>-->
+<!--          <input type="range" id="gapRestRange" min="0" max="800" step="10" value="200" />-->
+<!--        </div>-->
+<!--      </div>-->
+
+<!--      <div class="btnRow">-->
+<!--        <button class="btn" id="preview3Btn" style="flex:1;" disabled>🎧 试听前3句</button>-->
+<!--        <button class="btn amber" id="synthAllBtn" style="flex:1.4;" disabled>⚡ 合成全文配音 + 对齐画面</button>-->
+<!--      </div>-->
+<!--      <div class="btnRow">-->
+<!--        <button class="btn mini" id="silentPreviewBtn" style="flex:1;">👁 无配音先看动态预览</button>-->
+<!--        <label class="btn mini" style="flex:1;">-->
+<!--          🎵 或导入本地配音 (.mp3) <input type="file" id="localAudioInput" accept="audio/*" hidden />-->
+<!--        </label>-->
+<!--      </div>-->
+
+<!--      <div class="pWrap" id="pWrap">-->
+<!--        <div class="pBar"><div class="pFill" id="pFill"></div></div>-->
+<!--        <div class="pTxt"><span id="pTxt">准备中...</span><span id="pPct">0%</span></div>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; 4. 视觉自由度与 BGM 混音 &ndash;&gt;-->
+<!--    <div class="sec">-->
+<!--      <div class="secHead">4. 动效微调 & 氛围背景音乐（支持智能闪避）</div>-->
+<!--      <div class="grid2">-->
+<!--        <div class="field">-->
+<!--          <label><span>文字入场方式</span></label>-->
+<!--          <select id="animStyle">-->
+<!--            <option value="slam">弹性砸入（强节奏）</option>-->
+<!--            <option value="float">逐字柔光浮现（深情）</option>-->
+<!--            <option value="type">机械打字机（纪实）</option>-->
+<!--            <option value="slice">刀切闪入（凌厉）</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>强调主题色</span></label>-->
+<!--          <select id="accentSelect">-->
+<!--            <option value="#F5A623">暖琥珀金 (#F5A623)</option>-->
+<!--            <option value="#E63946">血腥警示红 (#E63946)</option>-->
+<!--            <option value="#38BDF8">深空电波青 (#38BDF8)</option>-->
+<!--            <option value="#FACC15">荧光高光黄 (#FACC15)</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>文字大小倍率</span><b id="scaleVal">1.00x</b></label>-->
+<!--          <input type="range" id="fontScaleRange" min="0.75" max="1.35" step="0.05" value="1" />-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>胶片颗粒/震屏</span></label>-->
+<!--          <select id="fxSelect">-->
+<!--            <option value="full">全部开启（颗粒+粒子+震感）</option>-->
+<!--            <option value="lite">轻量（仅微颗粒，无震屏）</option>-->
+<!--            <option value="off">极简纯净（零噪点）</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>内置氛围 BGM</span></label>-->
+<!--          <select id="bgmSelect">-->
+<!--            <option value="lofi">温暖感伤深夜 Lo-Fi</option>-->
+<!--            <option value="suspense">悬疑低沉钢琴脉冲</option>-->
+<!--            <option value="heartbeat">紧张心跳时钟压迫</option>-->
+<!--            <option value="none">关闭 BGM（纯人声）</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>BGM 基础音量</span><b id="bgmVolVal">26%</b></label>-->
+<!--          <input type="range" id="bgmVolRange" min="0" max="60" step="2" value="26" />-->
+<!--        </div>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; 5. 极速硬件导出真 MP4 / 导出独立 HTML &ndash;&gt;-->
+<!--    <div class="sec">-->
+<!--      <div class="secHead">5. 离线极速导出真 MP4（无需等听完）<small id="durMeta">未合成</small></div>-->
+<!--      <div class="grid2">-->
+<!--        <div class="field">-->
+<!--          <label><span>导出帧率</span></label>-->
+<!--          <select id="fpsSelect">-->
+<!--            <option value="30" selected>30 fps（超快 · 抖音推荐）</option>-->
+<!--            <option value="60">60 fps（极清丝滑）</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--        <div class="field">-->
+<!--          <label><span>视频码率</span></label>-->
+<!--          <select id="bitrateSelect">-->
+<!--            <option value="8000000" selected>8 Mbps（1080p 高清）</option>-->
+<!--            <option value="14000000">14 Mbps（母带高画质）</option>-->
+<!--          </select>-->
+<!--        </div>-->
+<!--      </div>-->
+
+<!--      <div class="btnRow">-->
+<!--        <button class="btn grad" id="exportMp4Btn" style="flex:1.6;">🚀 极速导出真 MP4 (H.264 + AAC)</button>-->
+<!--        <button class="btn red" id="abortMp4Btn" style="display:none; flex:0.6;">⏹ 中止</button>-->
+<!--      </div>-->
+<!--      <div class="btnRow">-->
+<!--        <button class="btn blue" id="exportHtmlBtn" style="flex:1;">📦 导出独立 HTML (兼容工具Pro)</button>-->
+<!--        <button class="btn green" id="exportAudBtn" style="flex:1;" disabled>⬇ 仅导出配音 (.mp3/.wav)</button>-->
+<!--      </div>-->
+<!--      <div class="btnRow">-->
+<!--        <button class="btn mini" id="pureBtn" style="flex:1;">🖥 纯净全屏预览 (ESC退出)</button>-->
+<!--      </div>-->
+
+<!--      <div class="pWrap" id="mp4PWrap">-->
+<!--        <div class="pBar"><div class="pFill" id="mp4PFill"></div></div>-->
+<!--        <div class="pTxt"><span id="mp4PTxt">准备编码...</span><span id="mp4PPct">0%</span></div>-->
+<!--      </div>-->
+<!--      <div id="exportInfo" style="font-size:11px; color:var(&#45;&#45;amber); line-height:1.5;"></div>-->
+<!--      <div class="tlBox" id="tlBox"></div>-->
+<!--    </div>-->
+<!--  </div>-->
+<!--</div>-->
+
+<!--<script>-->
+<!--(() => {-->
+<!--  'use strict';-->
+
+<!--  const API_BASE = 'http://127.0.0.1:8765';-->
+<!--  const FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';-->
+<!--  const SERIF = '"Songti SC", "Noto Serif CJK SC", "SimSun", serif';-->
+<!--  const AUTO_KW_RE = /([零一二两三四五六七八九十百千万\d]+(?:万|千|百|十)?(?:块钱|块|元|分钟|秒|天|年|个|次|条|张)?|自愿放弃|身份证|借条|未接来电|飞行模式|红色礼金账本|婚庆大群|羊汤|沙县拌面)/g;-->
+
+<!--  const SAMPLE_STORY = [-->
+<!--    '我亲哥结婚前三天，我去新房帮他搬喜酒。',-->
+<!--    '结果在玄关鞋柜最底层的垫纸底下，翻出了**我自己的身份证复印件**。',-->
+<!--    '上面用红笔写着一行字：已做公证，**自愿放弃**老宅继承。',-->
+<!--    '我盯着那张纸，蹲在鞋柜边整整**两分钟**没站起来。',-->
+<!--    '先说下我家情况，我跟我哥差四岁，我爸走得早。',-->
+<!--    '三年前老房子拆迁，赔了一套安置房外加**三十万**现金。',-->
+<!--    '我妈意思很明白，东西全留给老大娶媳妇用。',-->
+<!--    '我在杭州跑建材业务，觉得大男人没必要争这个，当时爽快签了字。',-->
+<!--    '前年我哥说要在县城盘个五金店，还差**八万块**周转。',-->
+<!--    '我把攒了两年的定期取出来转给他，连利息都没算。',-->
+<!--    '他倒也客气，非给我手写了一张**借条**，说结婚前肯定还清。',-->
+<!--    '直到翻出那张复印件，我才突然想起去年清明节的事。',-->
+<!--    '那天扫完墓，我哥非拉着我去公证处隔壁喝羊汤。',-->
+<!--    '吃到一半他说去打印店打份装修合同，顺手拿我身份证核对下亲属表。',-->
+<!--    '回来的时候还笑呵呵地塞给我两包中华烟。',-->
+<!--    '哪想到他拿着我的证，在外面足足转了**四十分钟**。',-->
+<!--    '前天我刚给未来嫂子转了**三万**，说是凑装修尾款的整数。',-->
+<!--    '算上前年那八万，我往他这新房里已经填了**整整十一万**。',-->
+<!--    '我压着火打通我哥电话，故意没提鞋柜里的纸。',-->
+<!--    '只问他前年那八万块钱，婚礼前能不能先倒腾回来一半。',-->
+<!--    '电话那头安静了**六秒**，能听见嫂子在旁边催他试西装。',-->
+<!--    '我哥捂着听筒走到阳台说：那张纸本来也是应付女方家的。',-->
+<!--    '妈也是这么个意思，你在外头能挣，以后也指望不上你养老。',-->
+<!--    '趁早把白纸黑字立清楚，至于那八万，收完份子钱肯定第一个还你。',-->
+<!--    '挂了电话，我转身找烟灰缸时，看见茶几上摊着一本**红色礼金账本**。',-->
+<!--    '我翻到第二页，上面用荧光笔划着：**男方婚前可用资金十三万**，女方统一保管。',-->
+<!--    '下面括号里写着：**含借弟八万，另加装修三万**。',-->
+<!--    '我瞬间全明白了，他根本就没打算把这钱还给我。',-->
+<!--    '婚礼当天我没翻脸，照样穿着西装敬酒，随了两千块钱份子。',-->
+<!--    '只是下午四点上高铁前，我把**八万块借条**和清明羊汤馆付款截图，',-->
+<!--    '一起发进了他们刚拉的一家亲**婚庆大群**里。',-->
+<!--    '没写狠话，只配了一句：祝百年好合，忙完了记得对下账。',-->
+<!--    '发完我就把手机调成了**飞行模式**，戴上耳机睡觉。',-->
+<!--    '刚才高铁进站一关飞行模式，微信直接把屏幕震卡了。',-->
+<!--    '我妈打了**十三个未接来电**，我哥发来两条**五十九秒语音**。',-->
+<!--    '我一条都没点开，先在出站口点了一碗**十五块钱**的沙县拌面。',-->
+<!--    '说实话，我现在手还在抖，不知道这个电话到底该不该接。'-->
+<!--  ];-->
+
+<!--  // 预计算 64点32频段 DFT 查表，保证离线 MP4 导出时声纹柱极速且100%真实跟随人声-->
+<!--  const DFT_N = 64, DFT_BINS = 32;-->
+<!--  const COS_TAB = new Float32Array(DFT_BINS * DFT_N);-->
+<!--  const SIN_TAB = new Float32Array(DFT_BINS * DFT_N);-->
+<!--  for (let k = 0; k < DFT_BINS; k++) {-->
+<!--    for (let n = 0; n < DFT_N; n++) {-->
+<!--      const ang = (2 * Math.PI * (k + 1) * n) / DFT_N;-->
+<!--      COS_TAB[k * DFT_N + n] = Math.cos(ang);-->
+<!--      SIN_TAB[k * DFT_N + n] = Math.sin(ang);-->
+<!--    }-->
+<!--  }-->
+
+<!--  const state = {-->
+<!--    aspect: '9:16',-->
+<!--    W: 1080,-->
+<!--    H: 1920,-->
+<!--    theme: 'cinema',-->
+<!--    animStyle: 'slam',-->
+<!--    accent: '#F5A623',-->
+<!--    fontScale: 1.0,-->
+<!--    fxLevel: 'full',-->
+<!--    bgmStyle: 'lofi',-->
+<!--    bgmVol: 0.26,-->
+
+<!--    engineReady: false,-->
+<!--    cues: [],-->
+<!--    duration: 120,-->
+<!--    t: 0,-->
+<!--    playing: false,-->
+<!--    hasRealVoice: false,-->
+<!--    voiceSamples: null,-->
+<!--    voiceSr: 24000,-->
+<!--    audioBuffer: null,-->
+<!--    bgmBuffer: null,-->
+<!--    voiceEnergy: 0,-->
+<!--    spectrum: new Array(32).fill(0),-->
+<!--    isExportingMp4: false-->
+<!--  };-->
+
+<!--  const audioCache = new Map();-->
+
+<!--  function createRNG(seed) {-->
+<!--    let a = seed >>> 0;-->
+<!--    return function() {-->
+<!--      a |= 0; a = (a + 0x6D2B79F5) | 0;-->
+<!--      let t = Math.imul(a ^ (a >>> 15), 1 | a);-->
+<!--      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;-->
+<!--      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;-->
+<!--    };-->
+<!--  }-->
+
+<!--  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }-->
+<!--  function lerp(a, b, t) { return a + (b - a) * t; }-->
+<!--  function mapRange(v, a, b) { return clamp((v - a) / (b - a), 0, 1); }-->
+<!--  function easeOutCubic(t) { return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }-->
+<!--  function easeOutBack(t) {-->
+<!--    t = clamp(t, 0, 1);-->
+<!--    const c1 = 1.70158, c3 = c1 + 1;-->
+<!--    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);-->
+<!--  }-->
+
+<!--  const canvas = document.getElementById('stage');-->
+<!--  const ctx = canvas.getContext('2d', { alpha: false });-->
+
+<!--  function makePattern(size, seed, alphaMax, warmPaper) {-->
+<!--    const c = document.createElement('canvas');-->
+<!--    c.width = size; c.height = size;-->
+<!--    const g = c.getContext('2d');-->
+<!--    const img = g.createImageData(size, size);-->
+<!--    const rng = createRNG(seed);-->
+<!--    for (let i = 0; i < img.data.length; i += 4) {-->
+<!--      const n = rng();-->
+<!--      const v = warmPaper ? 175 + n * 70 : n * 255;-->
+<!--      img.data[i] = v;-->
+<!--      img.data[i + 1] = warmPaper ? v * 0.92 : v;-->
+<!--      img.data[i + 2] = warmPaper ? v * 0.80 : v;-->
+<!--      img.data[i + 3] = Math.floor(rng() * alphaMax);-->
+<!--    }-->
+<!--    g.putImageData(img, 0, 0);-->
+<!--    return ctx.createPattern(c, 'repeat');-->
+<!--  }-->
+<!--  const filmGrain = makePattern(256, 202699, 20, false);-->
+<!--  const paperGrain = makePattern(256, 88123, 34, true);-->
+
+<!--  function detectProp(text) {-->
+<!--    if (/身份证|公证|自愿放弃|合同/.test(text)) return { kind: 'doc', title: '重要证件 / 公证声明', sub: '红笔标注 · 关键物证' };-->
+<!--    if (/借条|账本|清单|诚意金/.test(text)) return { kind: 'ledger', title: '手写借条 / 礼金账本', sub: '资金去向实录' };-->
+<!--    if (/未接来电|电话|语音|飞行模式|微信|大群/.test(text)) return { kind: 'phone', title: '手机消息爆屏警示', sub: '未读来电与语音涌入' };-->
+<!--    if (/[零一二两三四五六七八九十百千万\d]+万|两千|十五块/.test(text)) {-->
+<!--      const m = text.match(/([零一二两三四五六七八九十百千万\d]+万[块元]?|两千块钱?|十五块钱?)/);-->
+<!--      return { kind: 'money', title: '涉案金额变动', sub: m ? m[0] : '财务明细' };-->
+<!--    }-->
+<!--    if (/高铁|清明|羊汤|沙县|婚礼/.test(text)) return { kind: 'time', title: '现实时间线锚点', sub: '真实生活现场' };-->
+<!--    return null;-->
+<!--  }-->
+
+<!--  function parseHighlights(raw) {-->
+<!--    let plain = '';-->
+<!--    const ranges = [];-->
+<!--    const parts = raw.split(/(\*\*.*?\*\*)/g);-->
+<!--    for (const part of parts) {-->
+<!--      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {-->
+<!--        const inner = part.slice(2, -2);-->
+<!--        const s = plain.length;-->
+<!--        plain += inner;-->
+<!--        ranges.push([s, plain.length]);-->
+<!--      } else {-->
+<!--        const base = plain.length;-->
+<!--        plain += part;-->
+<!--        let m;-->
+<!--        AUTO_KW_RE.lastIndex = 0;-->
+<!--        while ((m = AUTO_KW_RE.exec(part)) !== null) {-->
+<!--          ranges.push([base + m.index, base + m.index + m[0].length]);-->
+<!--        }-->
+<!--      }-->
+<!--    }-->
+<!--    const hlMask = new Array(plain.length).fill(false);-->
+<!--    for (const [s, e] of ranges) {-->
+<!--      for (let i = s; i < e && i < hlMask.length; i++) hlMask[i] = true;-->
+<!--    }-->
+<!--    return { plain, hlMask };-->
+<!--  }-->
+
+<!--  function wrapStyledText(plain, maxWidth, fontStr) {-->
+<!--    ctx.font = fontStr;-->
+<!--    const rows = [];-->
+<!--    let cur = '';-->
+<!--    let rowStart = 0;-->
+<!--    for (let i = 0; i < plain.length; i++) {-->
+<!--      const ch = plain[i];-->
+<!--      const test = cur + ch;-->
+<!--      if (ctx.measureText(test).width > maxWidth && cur.length > 0) {-->
+<!--        rows.push({ text: cur, start: rowStart, end: i });-->
+<!--        cur = ch;-->
+<!--        rowStart = i;-->
+<!--      } else {-->
+<!--        cur = test;-->
+<!--      }-->
+<!--    }-->
+<!--    if (cur.length > 0) rows.push({ text: cur, start: rowStart, end: plain.length });-->
+<!--    return rows;-->
+<!--  }-->
+
+<!--  function drawDynamicText(rawText, cx, cy, maxWidth, fontSize, lineH, opts) {-->
+<!--    const {-->
+<!--      normalColor = '#F4EFE6',-->
+<!--      hlColor = state.accent,-->
+<!--      brushColor = 'rgba(230, 57, 70, 0.36)',-->
+<!--      fontFamily = FONT,-->
+<!--      weight = '800',-->
+<!--      align = 'center',-->
+<!--      p = 1,-->
+<!--      alpha = 1,-->
+<!--      useAnim = true-->
+<!--    } = opts;-->
+
+<!--    const { plain, hlMask } = parseHighlights(rawText);-->
+<!--    const fontStr = `${weight} ${fontSize}px ${fontFamily}`;-->
+<!--    const rows = wrapStyledText(plain, maxWidth, fontStr);-->
+
+<!--    let revealRatio = 1;-->
+<!--    let ySlide = 0;-->
+<!--    let scaleMod = 1;-->
+<!--    let clipRatio = 1;-->
+<!--    let drawAlpha = alpha;-->
+<!--    const anim = useAnim ? state.animStyle : 'none';-->
+
+<!--    if (anim === 'type') {-->
+<!--      revealRatio = Math.max(0.12, mapRange(p, 0, 0.45));-->
+<!--    } else if (anim === 'float') {-->
+<!--      ySlide = lerp(34, 0, easeOutCubic(mapRange(p, 0, 0.28)));-->
+<!--      drawAlpha *= (0.28 + 0.72 * easeOutCubic(mapRange(p, 0, 0.2)));-->
+<!--    } else if (anim === 'slam') {-->
+<!--      scaleMod = lerp(1.16, 1.0, easeOutBack(mapRange(p, 0, 0.22)));-->
+<!--      drawAlpha *= (0.28 + 0.72 * mapRange(p, 0, 0.08));-->
+<!--    } else if (anim === 'slice') {-->
+<!--      clipRatio = Math.max(0.12, easeOutCubic(mapRange(p, 0, 0.22)));-->
+<!--    }-->
+
+<!--    const visibleChars = Math.floor(plain.length * clamp(revealRatio, 0, 1));-->
+<!--    const brushProg = mapRange(p, 0.10, 0.48);-->
+
+<!--    ctx.save();-->
+<!--    ctx.globalAlpha = drawAlpha;-->
+<!--    ctx.translate(cx, cy + ySlide);-->
+<!--    ctx.scale(scaleMod, scaleMod);-->
+
+<!--    if (clipRatio < 0.999) {-->
+<!--      ctx.beginPath();-->
+<!--      ctx.rect(-maxWidth * 0.6, -rows.length * lineH, maxWidth * 1.2 * clipRatio, rows.length * lineH * 2);-->
+<!--      ctx.clip();-->
+<!--    }-->
+
+<!--    ctx.font = fontStr;-->
+<!--    ctx.textBaseline = 'middle';-->
+
+<!--    const totalH = rows.length * lineH;-->
+<!--    const startY = -totalH / 2 + lineH / 2;-->
+
+<!--    rows.forEach((row, rIdx) => {-->
+<!--      const y = startY + rIdx * lineH;-->
+<!--      const fullW = ctx.measureText(row.text).width;-->
+<!--      let drawX = align === 'center' ? -fullW / 2 : 0;-->
+
+<!--      let segStart = 0;-->
+<!--      while (segStart < row.text.length) {-->
+<!--        const absIdx = row.start + segStart;-->
+<!--        if (absIdx >= visibleChars) break;-->
+<!--        const isHl = hlMask[absIdx];-->
+<!--        let segEnd = segStart + 1;-->
+<!--        while (-->
+<!--          segEnd < row.text.length &&-->
+<!--          (row.start + segEnd) < visibleChars &&-->
+<!--          hlMask[row.start + segEnd] === isHl-->
+<!--        ) segEnd++;-->
+
+<!--        const segTxt = row.text.slice(segStart, segEnd);-->
+<!--        const segW = ctx.measureText(segTxt).width;-->
+
+<!--        if (isHl && brushColor && brushProg > 0.02) {-->
+<!--          ctx.fillStyle = brushColor;-->
+<!--          ctx.fillRect(drawX - 4, y - fontSize * 0.42, (segW + 8) * brushProg, fontSize * 0.88);-->
+<!--        }-->
+
+<!--        ctx.fillStyle = isHl ? hlColor : normalColor;-->
+<!--        ctx.textAlign = 'left';-->
+<!--        ctx.fillText(segTxt, drawX, y);-->
+
+<!--        drawX += segW;-->
+<!--        segStart = segEnd;-->
+<!--      }-->
+
+<!--      if (anim === 'type' && p < 0.5 && rIdx === rows.length - 1 && Math.sin(state.t * 16) > 0) {-->
+<!--        ctx.fillStyle = hlColor;-->
+<!--        ctx.fillRect(drawX + 4, y - fontSize * 0.4, 5, fontSize * 0.8);-->
+<!--      }-->
+<!--    });-->
+
+<!--    ctx.restore();-->
+<!--    return rows.length * lineH;-->
+<!--  }-->
+
+<!--  function roundRect(c, x, y, w, h, r) {-->
+<!--    const rr = Math.min(r, w / 2, h / 2);-->
+<!--    c.beginPath();-->
+<!--    c.moveTo(x + rr, y);-->
+<!--    c.arcTo(x + w, y, x + w, y + h, rr);-->
+<!--    c.arcTo(x + w, y + h, x, y + h, rr);-->
+<!--    c.arcTo(x, y + h, x, y, rr);-->
+<!--    c.arcTo(x, y, x + w, y, rr);-->
+<!--    c.closePath();-->
+<!--  }-->
+
+<!--  function drawGlow(x, y, rad, r, g, b, a) {-->
+<!--    const grad = ctx.createRadialGradient(x, y, 0, x, y, rad);-->
+<!--    grad.addColorStop(0, `rgba(${r},${g},${b},${a})`);-->
+<!--    grad.addColorStop(0.5, `rgba(${r},${g},${b},${a * 0.3})`);-->
+<!--    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);-->
+<!--    ctx.fillStyle = grad;-->
+<!--    ctx.beginPath();-->
+<!--    ctx.arc(x, y, rad, 0, Math.PI * 2);-->
+<!--    ctx.fill();-->
+<!--  }-->
+
+<!--  function drawPropCard(prop, age, x, y, scale, isLightPaper) {-->
+<!--    if (!prop) return;-->
+<!--    const pop = easeOutBack(mapRange(age, 0, 0.32));-->
+<!--    ctx.save();-->
+<!--    ctx.translate(x, y);-->
+<!--    ctx.scale(scale * (0.84 + 0.16 * pop), scale * (0.84 + 0.16 * pop));-->
+<!--    ctx.rotate(isLightPaper ? -0.025 : 0.012);-->
+
+<!--    ctx.fillStyle = 'rgba(0,0,0,0.42)';-->
+<!--    roundRect(ctx, -310, -102, 636, 220, 20);-->
+<!--    ctx.fill();-->
+
+<!--    ctx.fillStyle = isLightPaper ? '#FAF2E3' : '#1B1923';-->
+<!--    roundRect(ctx, -320, -112, 636, 220, 20);-->
+<!--    ctx.fill();-->
+<!--    ctx.strokeStyle = prop.kind === 'phone' || prop.kind === 'doc' ? '#E63946' : state.accent;-->
+<!--    ctx.lineWidth = 3;-->
+<!--    ctx.stroke();-->
+
+<!--    ctx.fillStyle = prop.kind === 'phone' ? 'rgba(230,57,70,0.18)' : 'rgba(245,166,35,0.16)';-->
+<!--    roundRect(ctx, -286, -78, 134, 150, 16);-->
+<!--    ctx.fill();-->
+
+<!--    ctx.textAlign = 'center';-->
+<!--    ctx.textBaseline = 'middle';-->
+<!--    ctx.font = `900 52px ${FONT}`;-->
+<!--    const icon = prop.kind === 'doc' ? '📄' : (prop.kind === 'ledger' ? '📕' : (prop.kind === 'phone' ? '📱' : (prop.kind === 'money' ? '¥' : '🕒')));-->
+<!--    ctx.fillStyle = prop.kind === 'phone' ? '#FF6B7D' : state.accent;-->
+<!--    ctx.fillText(icon, -219, -2);-->
+
+<!--    ctx.textAlign = 'left';-->
+<!--    ctx.fillStyle = isLightPaper ? '#9E2334' : state.accent;-->
+<!--    ctx.font = `700 22px ${FONT}`;-->
+<!--    ctx.fillText('EVIDENCE · 关键线索', -124, -48);-->
+
+<!--    ctx.fillStyle = isLightPaper ? '#1D1817' : '#F4EFE6';-->
+<!--    ctx.font = `900 34px ${FONT}`;-->
+<!--    ctx.fillText(prop.title, -124, 2);-->
+
+<!--    ctx.fillStyle = isLightPaper ? '#685E58' : '#A29BA8';-->
+<!--    ctx.font = `600 25px ${FONT}`;-->
+<!--    ctx.fillText(prop.sub, -124, 52);-->
+<!--    ctx.restore();-->
+<!--  }-->
+
+<!--  function drawSpectrum(cx, cy, width, color, alpha) {-->
+<!--    ctx.save();-->
+<!--    ctx.globalAlpha = alpha;-->
+<!--    const n = 28;-->
+<!--    const gap = width * 0.018;-->
+<!--    const bw = (width - (n - 1) * gap) / n;-->
+<!--    const sx = cx - width / 2;-->
+<!--    ctx.fillStyle = color;-->
+<!--    for (let i = 0; i < n; i++) {-->
+<!--      const v = state.spectrum[i % state.spectrum.length] || 0.06;-->
+<!--      const h = 8 + v * 84;-->
+<!--      roundRect(ctx, sx + i * (bw + gap), cy - h / 2, bw, h, bw / 2);-->
+<!--      ctx.fill();-->
+<!--    }-->
+<!--    ctx.restore();-->
+<!--  }-->
+
+<!--  function findCueIdx(t) {-->
+<!--    for (let i = 0; i < state.cues.length; i++) {-->
+<!--      if (t >= state.cues[i].start && t < state.cues[i].end) return i;-->
+<!--    }-->
+<!--    return Math.max(0, state.cues.length - 1);-->
+<!--  }-->
+
+<!--  function computeAudioSpectrumAt(t) {-->
+<!--    if (state.voiceSamples && state.voiceSamples.length > 0) {-->
+<!--      const sr = state.voiceSr || 24000;-->
+<!--      const winSamples = Math.max(64, Math.floor(sr * 0.036));-->
+<!--      const start = Math.max(0, Math.floor(t * sr) - (winSamples >> 1));-->
+<!--      const stride = Math.max(1, Math.floor(winSamples / DFT_N));-->
+
+<!--      let sumSq = 0;-->
+<!--      const buf = new Float32Array(DFT_N);-->
+<!--      for (let n = 0; n < DFT_N; n++) {-->
+<!--        const idx = start + n * stride;-->
+<!--        const s = idx < state.voiceSamples.length ? state.voiceSamples[idx] : 0;-->
+<!--        buf[n] = s * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (DFT_N - 1)));-->
+<!--        sumSq += s * s;-->
+<!--      }-->
+
+<!--      for (let k = 0; k < DFT_BINS; k++) {-->
+<!--        let re = 0, im = 0;-->
+<!--        const base = k * DFT_N;-->
+<!--        for (let n = 0; n < DFT_N; n++) {-->
+<!--          re += buf[n] * COS_TAB[base + n];-->
+<!--          im -= buf[n] * SIN_TAB[base + n];-->
+<!--        }-->
+<!--        const mag = Math.sqrt(re * re + im * im) / (DFT_N * 0.16);-->
+<!--        state.spectrum[k] = clamp(mag, 0.04, 1);-->
+<!--      }-->
+<!--      state.voiceEnergy = clamp(Math.sqrt(sumSq / DFT_N) * 3.6, 0, 1);-->
+<!--    } else if (state.playing || state.isExportingMp4) {-->
+<!--      const burst = Math.max(0, Math.sin(t * 7.5) * 0.5 + Math.sin(t * 14.1) * 0.35 + 0.25);-->
+<!--      state.voiceEnergy = clamp(burst * 0.72, 0.05, 0.92);-->
+<!--      for (let i = 0; i < 32; i++) {-->
+<!--        state.spectrum[i] = clamp(state.voiceEnergy * (0.35 + 0.65 * Math.abs(Math.sin(t * 9 + i * 0.5))), 0.05, 1);-->
+<!--      }-->
+<!--    } else {-->
+<!--      state.voiceEnergy *= 0.85;-->
+<!--      for (let i = 0; i < 32; i++) state.spectrum[i] *= 0.85;-->
+<!--    }-->
+<!--  }-->
+
+<!--  function renderCinema(t, idx, cue, p, e) {-->
+<!--    const W = state.W, H = state.H, wide = W > H;-->
+<!--    const g = ctx.createLinearGradient(0, 0, 0, H);-->
+<!--    g.addColorStop(0, '#16131B'); g.addColorStop(0.55, '#0F0D13'); g.addColorStop(1, '#08070B');-->
+<!--    ctx.fillStyle = g;-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+
+<!--    const textX = wide && cue.prop ? W * 0.62 : W * 0.5;-->
+<!--    const textMaxW = wide ? (cue.prop ? W * 0.56 : W * 0.72) : W * 0.80;-->
+<!--    const baseFS = Math.round((wide ? 48 : 54) * state.fontScale);-->
+
+<!--    drawGlow(textX, H * 0.5, (wide ? 460 : 540) + e * 180, 245, 166, 35, 0.09 + e * 0.14);-->
+
+<!--    ctx.fillStyle = 'rgba(244,239,230,0.11)';-->
+<!--    for (let sx = 28; sx < W; sx += 56) {-->
+<!--      roundRect(ctx, sx, 16, 26, 14, 4); ctx.fill();-->
+<!--    }-->
+
+<!--    if (cue.prop) {-->
+<!--      drawPropCard(cue.prop, t - cue.start, wide ? W * 0.22 : W * 0.5, wide ? H * 0.48 : H * 0.22, wide ? 0.88 : 1.0, false);-->
+<!--    }-->
+
+<!--    const midY = wide ? H * 0.50 : H * 0.54;-->
+<!--    if (idx > 0) {-->
+<!--      drawDynamicText(state.cues[idx - 1].text, textX, midY - (wide ? 190 : 250), textMaxW * 0.92, Math.round(baseFS * 0.64), Math.round(baseFS * 0.96), {-->
+<!--        normalColor: 'rgba(244,239,230,0.28)', hlColor: 'rgba(245,166,35,0.4)', brushColor: null, weight: '500', p: 1, useAnim: false-->
+<!--      });-->
+<!--    }-->
+
+<!--    const breath = 1 + (state.fxLevel === 'full' ? e * 0.025 : 0);-->
+<!--    ctx.save();-->
+<!--    ctx.translate(textX, midY);-->
+<!--    ctx.scale(breath, breath);-->
+<!--    drawDynamicText(cue.text, 0, 0, textMaxW, baseFS, Math.round(baseFS * 1.48), {-->
+<!--      normalColor: '#F4EFE6', hlColor: state.accent, brushColor: 'rgba(224, 60, 79, 0.36)', p-->
+<!--    });-->
+<!--    ctx.restore();-->
+
+<!--    if (idx < state.cues.length - 1) {-->
+<!--      drawDynamicText(state.cues[idx + 1].text, textX, midY + (wide ? 190 : 255), textMaxW * 0.92, Math.round(baseFS * 0.60), Math.round(baseFS * 0.90), {-->
+<!--        normalColor: 'rgba(244,239,230,0.20)', hlColor: 'rgba(244,239,230,0.25)', brushColor: null, weight: '500', p: 1, useAnim: false-->
+<!--      });-->
+<!--    }-->
+
+<!--    drawSpectrum(wide ? W * 0.22 : W * 0.5, wide ? H * 0.72 : H * 0.82, wide ? 340 : 480, state.accent, 0.65);-->
+<!--  }-->
+
+<!--  function renderDetective(t, idx, cue, p, e) {-->
+<!--    const W = state.W, H = state.H, wide = W > H;-->
+<!--    ctx.fillStyle = '#E5D8C3';-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+<!--    ctx.fillStyle = paperGrain;-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+
+<!--    ctx.strokeStyle = 'rgba(110, 95, 82, 0.16)';-->
+<!--    ctx.lineWidth = 2;-->
+<!--    for (let y = 140; y < H - 120; y += 72) {-->
+<!--      ctx.beginPath(); ctx.moveTo(64, y); ctx.lineTo(W - 64, y); ctx.stroke();-->
+<!--    }-->
+<!--    ctx.strokeStyle = 'rgba(175, 45, 62, 0.38)';-->
+<!--    ctx.lineWidth = 4;-->
+<!--    ctx.beginPath(); ctx.moveTo(106, 0); ctx.lineTo(106, H); ctx.stroke();-->
+
+<!--    ctx.strokeStyle = 'rgba(184, 36, 54, 0.55)';-->
+<!--    ctx.lineWidth = 4;-->
+<!--    ctx.beginPath();-->
+<!--    ctx.moveTo(150, 120);-->
+<!--    ctx.lineTo(wide ? W * 0.25 : W * 0.5, wide ? H * 0.42 : H * 0.24);-->
+<!--    ctx.lineTo(W - 140, H - 180);-->
+<!--    ctx.stroke();-->
+
+<!--    ctx.save();-->
+<!--    ctx.translate(W - 190, 110);-->
+<!--    ctx.rotate(-0.07);-->
+<!--    ctx.strokeStyle = '#9E2334'; ctx.lineWidth = 4;-->
+<!--    roundRect(ctx, -125, -34, 250, 68, 8); ctx.stroke();-->
+<!--    ctx.fillStyle = '#9E2334'; ctx.font = `900 26px ${FONT}`;-->
+<!--    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';-->
+<!--    ctx.fillText(`档案卷宗 #${String(idx + 1).padStart(2, '0')}`, 0, 0);-->
+<!--    ctx.restore();-->
+
+<!--    if (cue.prop) {-->
+<!--      drawPropCard(cue.prop, t - cue.start, wide ? W * 0.24 : W * 0.5, wide ? H * 0.48 : H * 0.23, wide ? 0.90 : 0.98, true);-->
+<!--    }-->
+
+<!--    const textX = wide ? (cue.prop ? W * 0.44 : W * 0.16) : 148;-->
+<!--    const textMaxW = wide ? (cue.prop ? W * 0.48 : W * 0.72) : W - 220;-->
+<!--    const baseFS = Math.round((wide ? 46 : 50) * state.fontScale);-->
+<!--    const midY = wide ? H * 0.50 : H * 0.56;-->
+
+<!--    if (idx > 0) {-->
+<!--      drawDynamicText(state.cues[idx - 1].text, textX, midY - (wide ? 175 : 235), textMaxW, Math.round(baseFS * 0.65), Math.round(baseFS * 0.95), {-->
+<!--        normalColor: 'rgba(30,25,24,0.34)', hlColor: 'rgba(158,35,52,0.45)', brushColor: null, fontFamily: SERIF, align: 'left', p: 1, useAnim: false-->
+<!--      });-->
+<!--    }-->
+
+<!--    const shakeX = (state.fxLevel === 'full' && e > 0.6) ? Math.sin(t * 50) * 3 : 0;-->
+<!--    drawDynamicText(cue.text, textX + shakeX, midY, textMaxW, baseFS, Math.round(baseFS * 1.48), {-->
+<!--      normalColor: '#1E1918', hlColor: '#9E2334', brushColor: 'rgba(245, 196, 48, 0.54)', fontFamily: SERIF, weight: '900', align: 'left', p-->
+<!--    });-->
+
+<!--    drawSpectrum(wide ? W * 0.24 : W * 0.5, wide ? H * 0.76 : H * 0.84, wide ? 340 : 460, '#9E2334', 0.72);-->
+<!--  }-->
+
+<!--  function renderPoster(t, idx, cue, p, e) {-->
+<!--    const W = state.W, H = state.H, wide = W > H;-->
+<!--    const { hlMask } = parseHighlights(cue.text);-->
+<!--    const hasHl = hlMask.some(Boolean);-->
+<!--    const invert = hasHl && p > 0.12 && p < 0.78 && (idx % 2 === 1);-->
+
+<!--    ctx.fillStyle = invert ? '#C82236' : '#0A0A0D';-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+
+<!--    ctx.save();-->
+<!--    ctx.fillStyle = invert ? 'rgba(10,10,13,0.16)' : 'rgba(255,255,255,0.04)';-->
+<!--    ctx.font = `900 ${wide ? 420 : 460}px ${FONT}`;-->
+<!--    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';-->
+<!--    ctx.fillText(String(idx + 1).padStart(2, '0'), W / 2, H * 0.48);-->
+<!--    ctx.restore();-->
+
+<!--    ctx.strokeStyle = invert ? 'rgba(255,244,230,0.22)' : 'rgba(230,57,70,0.32)';-->
+<!--    ctx.lineWidth = 4;-->
+<!--    ctx.beginPath();-->
+<!--    ctx.arc(W / 2, H * 0.5, (wide ? 210 : 250) + e * 210, 0, Math.PI * 2);-->
+<!--    ctx.stroke();-->
+
+<!--    const shake = (state.fxLevel === 'full' && p < 0.18) ? (1 - p / 0.18) * 14 * Math.sin(t * 90) : 0;-->
+<!--    const baseFS = Math.round((wide ? 62 : 66) * state.fontScale);-->
+
+<!--    if (cue.prop) {-->
+<!--      drawPropCard(cue.prop, t - cue.start, wide ? W * 0.22 : W * 0.5, wide ? H * 0.5 : H * 0.21, wide ? 0.85 : 0.94, false);-->
+<!--    }-->
+
+<!--    const tx = wide && cue.prop ? W * 0.64 : W * 0.5;-->
+<!--    const tw = wide && cue.prop ? W * 0.55 : W * 0.82;-->
+<!--    drawDynamicText(cue.text, tx + shake, H * 0.52 + shake * 0.5, tw, baseFS, Math.round(baseFS * 1.42), {-->
+<!--      normalColor: invert ? '#FFF5E8' : '#F4EDE2',-->
+<!--      hlColor: invert ? '#FFD27D' : state.accent,-->
+<!--      brushColor: invert ? 'rgba(10,10,13,0.36)' : 'rgba(230,57,70,0.26)',-->
+<!--      weight: '900',-->
+<!--      p-->
+<!--    });-->
+
+<!--    drawSpectrum(W / 2, H * 0.84, wide ? 560 : 480, invert ? '#FFF5E8' : state.accent, 0.78);-->
+<!--  }-->
+
+<!--  function renderVoid(t, idx, cue, p, e) {-->
+<!--    const W = state.W, H = state.H, wide = W > H;-->
+<!--    const g = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, Math.max(W, H) * 0.75);-->
+<!--    g.addColorStop(0, '#141B2D'); g.addColorStop(1, '#06080F');-->
+<!--    ctx.fillStyle = g;-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+
+<!--    const rng = createRNG(3319);-->
+<!--    ctx.fillStyle = 'rgba(215, 232, 255, 0.45)';-->
+<!--    for (let i = 0; i < 48; i++) {-->
+<!--      const ang = rng() * Math.PI * 2;-->
+<!--      const spd = 0.14 + rng() * 0.22;-->
+<!--      const dist = ((t * spd + rng()) % 1);-->
+<!--      const r = dist * Math.max(W, H) * 0.62;-->
+<!--      const px = W / 2 + Math.cos(ang) * r;-->
+<!--      const py = H * 0.48 + Math.sin(ang) * r;-->
+<!--      ctx.beginPath(); ctx.arc(px, py, 1.5 + dist * 4.5, 0, Math.PI * 2); ctx.fill();-->
+<!--    }-->
+
+<!--    drawSpectrum(W / 2, wide ? H * 0.20 : H * 0.24, wide ? 680 : 560, state.accent, 0.85);-->
+
+<!--    const baseFS = Math.round((wide ? 50 : 54) * state.fontScale);-->
+<!--    if (idx > 0) {-->
+<!--      const zOut = mapRange(p, 0, 0.4);-->
+<!--      const sOld = lerp(0.85, 0.56, zOut);-->
+<!--      ctx.save();-->
+<!--      ctx.translate(W / 2, H * (wide ? 0.34 : 0.36) - zOut * 45);-->
+<!--      ctx.scale(sOld, sOld);-->
+<!--      drawDynamicText(state.cues[idx - 1].text, 0, 0, W * 0.78, baseFS, Math.round(baseFS * 1.4), {-->
+<!--        normalColor: 'rgba(185,210,255,0.28)', hlColor: state.accent, brushColor: null, p: 1, alpha: 1 - zOut * 0.55, useAnim: false-->
+<!--      });-->
+<!--      ctx.restore();-->
+<!--    }-->
+
+<!--    const zIn = easeOutCubic(mapRange(p, 0, 0.24));-->
+<!--    const sCur = lerp(0.76, 1.0, zIn) + e * 0.02;-->
+<!--    ctx.save();-->
+<!--    ctx.translate(W / 2, H * 0.54);-->
+<!--    ctx.scale(sCur, sCur);-->
+<!--    drawDynamicText(cue.text, 0, 0, W * (wide ? 0.68 : 0.82), baseFS, Math.round(baseFS * 1.45), {-->
+<!--      normalColor: '#F4F7FF', hlColor: state.accent, brushColor: 'rgba(56, 189, 248, 0.22)', p, alpha: 0.35 + 0.65 * zIn-->
+<!--    });-->
+<!--    ctx.restore();-->
+<!--  }-->
+
+<!--  function renderChat(t, idx, cue, p, e) {-->
+<!--    const W = state.W, H = state.H, wide = W > H;-->
+<!--    ctx.fillStyle = '#0D0E12';-->
+<!--    ctx.fillRect(0, 0, W, H);-->
+<!--    drawGlow(W * 0.5, H * 0.38, 520, 140, 230, 97, 0.05 + e * 0.08);-->
+
+<!--    const cardW = wide ? W * 0.44 : W * 0.84;-->
+<!--    const cardH = wide ? H * 0.76 : H * 0.46;-->
+<!--    const cardX = wide ? W * 0.05 : (W - cardW) / 2;-->
+<!--    const cardY = wide ? H * 0.12 : H * 0.11;-->
+
+<!--    ctx.fillStyle = '#17181E';-->
+<!--    roundRect(ctx, cardX, cardY, cardW, cardH, 34);-->
+<!--    ctx.fill();-->
+<!--    ctx.strokeStyle = 'rgba(255,255,255,0.14)';-->
+<!--    ctx.lineWidth = 3;-->
+<!--    ctx.stroke();-->
+
+<!--    ctx.fillStyle = '#20222A';-->
+<!--    roundRect(ctx, cardX + 4, cardY + 4, cardW - 8, 86, 30);-->
+<!--    ctx.fill();-->
+<!--    ctx.fillStyle = '#E4E4E7';-->
+<!--    ctx.font = `700 28px ${FONT}`;-->
+<!--    ctx.textAlign = 'center';-->
+<!--    ctx.fillText('深夜聊天实录 · 现场还原', cardX + cardW / 2, cardY + 56);-->
+
+<!--    ctx.save();-->
+<!--    roundRect(ctx, cardX + 12, cardY + 98, cardW - 24, cardH - 116, 20);-->
+<!--    ctx.clip();-->
+
+<!--    const showStart = Math.max(0, idx - 2);-->
+<!--    let by = cardY + 135;-->
+<!--    for (let k = showStart; k <= idx; k++) {-->
+<!--      const item = state.cues[k];-->
+<!--      const isMe = k % 2 === 0;-->
+<!--      const clean = item.text.replace(/\*\*/g, '');-->
+<!--      const bMaxW = cardW * 0.74;-->
+<!--      const rows = wrapStyledText(clean, bMaxW - 44, `600 26px ${FONT}`);-->
+<!--      const bh = rows.length * 38 + 34;-->
+<!--      const widths = rows.map(r => ctx.measureText(r.text).width);-->
+<!--      const maxRowW = widths.length ? Math.max(...widths) : 120;-->
+<!--      const bw = Math.min(bMaxW, Math.max(180, maxRowW + 48));-->
+<!--      const bx = isMe ? (cardX + cardW - 36 - bw) : (cardX + 36);-->
+<!--      const pop = k === idx ? easeOutBack(mapRange(p, 0, 0.22)) : 1;-->
+
+<!--      ctx.save();-->
+<!--      ctx.globalAlpha = k === idx ? 1 : 0.55;-->
+<!--      ctx.translate(bx + bw / 2, by + bh / 2);-->
+<!--      ctx.scale(pop, pop);-->
+<!--      ctx.fillStyle = isMe ? '#7BD955' : (/未接来电|自愿放弃/.test(clean) ? '#5A1B24' : '#282A34');-->
+<!--      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 18);-->
+<!--      ctx.fill();-->
+
+<!--      ctx.fillStyle = isMe ? '#13200F' : '#F4F4F5';-->
+<!--      ctx.font = `600 26px ${FONT}`;-->
+<!--      ctx.textAlign = 'left';-->
+<!--      ctx.textBaseline = 'middle';-->
+<!--      rows.forEach((r, ri) => {-->
+<!--        ctx.fillText(r.text, -bw / 2 + 22, -bh / 2 + 36 + ri * 38);-->
+<!--      });-->
+<!--      ctx.restore();-->
+
+<!--      by += bh + 24;-->
+<!--    }-->
+<!--    ctx.restore();-->
+
+<!--    const tx = wide ? W * 0.73 : W * 0.5;-->
+<!--    const ty = wide ? H * 0.50 : H * 0.74;-->
+<!--    const tw = wide ? W * 0.44 : W * 0.84;-->
+<!--    const baseFS = Math.round((wide ? 46 : 48) * state.fontScale);-->
+
+<!--    drawDynamicText(cue.text, tx, ty, tw, baseFS, Math.round(baseFS * 1.45), {-->
+<!--      normalColor: '#F4EFE6', hlColor: state.accent, brushColor: 'rgba(230,57,70,0.35)', p-->
+<!--    });-->
+
+<!--    drawSpectrum(tx, wide ? H * 0.80 : H * 0.88, wide ? 360 : 440, '#7BD955', 0.6);-->
+<!--  }-->
+
+<!--  function renderFrame(t) {-->
+<!--    if (!state.cues.length) return;-->
+<!--    computeAudioSpectrumAt(t);-->
+<!--    const idx = findCueIdx(t);-->
+<!--    const cue = state.cues[idx];-->
+<!--    const p = mapRange(t, cue.start, cue.end);-->
+<!--    const prog = t / Math.max(1, state.duration);-->
+
+<!--    let active = state.theme;-->
+<!--    if (active === 'auto') {-->
+<!--      if (prog < 0.14) active = 'poster';-->
+<!--      else if (prog < 0.45) active = 'cinema';-->
+<!--      else if (prog < 0.75) active = 'detective';-->
+<!--      else if (prog < 0.90) active = 'poster';-->
+<!--      else active = 'void';-->
+<!--    }-->
+
+<!--    if (active === 'cinema') renderCinema(t, idx, cue, p, state.voiceEnergy);-->
+<!--    else if (active === 'detective') renderDetective(t, idx, cue, p, state.voiceEnergy);-->
+<!--    else if (active === 'poster') renderPoster(t, idx, cue, p, state.voiceEnergy);-->
+<!--    else if (active === 'void') renderVoid(t, idx, cue, p, state.voiceEnergy);-->
+<!--    else renderChat(t, idx, cue, p, state.voiceEnergy);-->
+
+<!--    if (state.fxLevel !== 'off') {-->
+<!--      ctx.fillStyle = filmGrain;-->
+<!--      ctx.fillRect(0, 0, state.W, state.H);-->
+<!--    }-->
+
+<!--    ctx.fillStyle = 'rgba(255,255,255,0.1)';-->
+<!--    ctx.fillRect(60, state.H - 42, state.W - 120, 4);-->
+<!--    ctx.fillStyle = state.accent;-->
+<!--    ctx.fillRect(60, state.H - 42, (state.W - 120) * prog, 4);-->
+<!--  }-->
+
+<!--  // ==================== BGM PCM 合成 & 智能人声闪避混音 ====================-->
+<!--  function buildBgmPCM(style, durationSec, sr) {-->
+<!--    const n = Math.floor(durationSec * sr);-->
+<!--    const out = new Float32Array(n);-->
+<!--    if (style === 'none') return out;-->
+<!--    const rng = createRNG(6602);-->
+<!--    const chords = style === 'lofi'-->
+<!--      ? [[261.63, 329.63, 392.00, 493.88], [220.00, 261.63, 329.63, 392.00], [174.61, 220.00, 261.63, 329.63], [196.00, 246.94, 293.66, 329.63]]-->
+<!--      : [[220.00, 261.63, 329.63], [174.61, 207.65, 261.63], [164.81, 196.00, 246.94], [146.83, 174.61, 220.00]];-->
+
+<!--    for (let i = 0; i < n; i++) {-->
+<!--      const t = (i / sr) % 12.0;-->
+<!--      const bar = Math.floor(t / 3.0) % 4;-->
+<!--      const bp = (t % 3.0) / 3.0;-->
+<!--      const beat = (t % 0.75) / 0.75;-->
+<!--      let s = 0;-->
+<!--      if (style === 'heartbeat') {-->
+<!--        const sub = Math.sin(2 * Math.PI * 48 * t) * Math.exp(-beat * 6) * 0.45;-->
+<!--        const tick = (t % 0.75 < 0.025) ? (rng() * 2 - 1) * Math.exp(-(t % 0.75) * 140) * 0.16 : 0;-->
+<!--        const pad = Math.sin(2 * Math.PI * chords[bar][0] * t) * 0.08;-->
+<!--        s = sub + tick + pad;-->
+<!--      } else {-->
+<!--        const env = Math.exp(-bp * 2.2) * Math.min(1, bp * 35);-->
+<!--        for (const f of chords[bar]) {-->
+<!--          s += Math.sin(2 * Math.PI * f * t) * 0.11 * env;-->
+<!--        }-->
+<!--        s += Math.sin(2 * Math.PI * (chords[bar][0] * 0.5) * t) * 0.18 * Math.exp(-beat * 3);-->
+<!--        s += (rng() * 2 - 1) * 0.005;-->
+<!--      }-->
+<!--      out[i] = Math.tanh(s * 0.85);-->
+<!--    }-->
+<!--    const fadeN = Math.min(n, Math.floor(2.0 * sr));-->
+<!--    for (let i = 0; i < fadeN; i++) out[n - fadeN + i] *= 1 - i / fadeN;-->
+<!--    return out;-->
+<!--  }-->
+
+<!--  async function buildFinalMixPCM(sr = 44100) {-->
+<!--    const dur = state.duration;-->
+<!--    const n = Math.floor(dur * sr);-->
+<!--    const bgm = buildBgmPCM(state.bgmStyle, dur, sr);-->
+
+<!--    if (!state.voiceSamples || state.voiceSamples.length === 0) {-->
+<!--      const onlyBgm = new Float32Array(n);-->
+<!--      const g = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+<!--      for (let i = 0; i < n; i++) onlyBgm[i] = Math.tanh(bgm[i] * g);-->
+<!--      return onlyBgm;-->
+<!--    }-->
+
+<!--    // 重采样人声到 44100 Hz-->
+<!--    let voiceArr = state.voiceSamples;-->
+<!--    if (state.voiceSr !== sr) {-->
+<!--      const off = new OfflineAudioContext(1, Math.ceil(dur * sr), sr);-->
+<!--      const b = off.createBuffer(1, state.voiceSamples.length, state.voiceSr);-->
+<!--      b.getChannelData(0).set(state.voiceSamples);-->
+<!--      const src = off.createBufferSource();-->
+<!--      src.buffer = b;-->
+<!--      src.connect(off.destination);-->
+<!--      src.start(0);-->
+<!--      const res = await off.startRendering();-->
+<!--      voiceArr = res.getChannelData(0);-->
+<!--    }-->
+
+<!--    // 人声智能闪避混音（说话时BGM压低，停顿时抬升）-->
+<!--    const out = new Float32Array(n);-->
+<!--    const att = 1 - Math.exp(-1 / (0.025 * sr));-->
+<!--    const rel = 1 - Math.exp(-1 / (0.28 * sr));-->
+<!--    let env = 0;-->
+<!--    const baseBgm = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+
+<!--    for (let i = 0; i < n; i++) {-->
+<!--      const v = i < voiceArr.length ? voiceArr[i] : 0;-->
+<!--      const a = Math.abs(v);-->
+<!--      env += (a > env ? att : rel) * (a - env);-->
+<!--      const duck = clamp((env - 0.012) / 0.045, 0, 1);-->
+<!--      const bgGain = baseBgm * lerp(1.15, 0.38, duck);-->
+<!--      out[i] = Math.tanh(v * 0.96 + bgm[i] * bgGain);-->
+<!--    }-->
+<!--    return out;-->
+<!--  }-->
+
+<!--  // ==================== 实时播放控制 ====================-->
+<!--  let audioCtx = null;-->
+<!--  let voiceGain = null;-->
+<!--  let bgmGain = null;-->
+<!--  let voiceNode = null;-->
+<!--  let bgmNode = null;-->
+<!--  let playStartCtxTime = 0;-->
+<!--  let playOffsetSec = 0;-->
+
+<!--  function ensureAudioCtx() {-->
+<!--    if (!audioCtx) {-->
+<!--      const AC = window.AudioContext || window.webkitAudioContext;-->
+<!--      audioCtx = new AC();-->
+<!--      voiceGain = audioCtx.createGain();-->
+<!--      bgmGain = audioCtx.createGain();-->
+<!--      voiceGain.connect(audioCtx.destination);-->
+<!--      bgmGain.connect(audioCtx.destination);-->
+<!--      bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+<!--    }-->
+<!--    if (audioCtx.state === 'suspended') audioCtx.resume();-->
+<!--  }-->
+
+<!--  function startAudioNodes(offsetSec) {-->
+<!--    ensureAudioCtx();-->
+<!--    stopAudioNodes();-->
+
+<!--    if (state.audioBuffer) {-->
+<!--      voiceNode = audioCtx.createBufferSource();-->
+<!--      voiceNode.buffer = state.audioBuffer;-->
+<!--      voiceNode.connect(voiceGain);-->
+<!--      voiceNode.start(0, clamp(offsetSec, 0, Math.max(0, state.audioBuffer.duration - 0.02)));-->
+<!--    }-->
+<!--    if (state.bgmStyle !== 'none') {-->
+<!--      if (!state.bgmBuffer || state.bgmBuffer._style !== state.bgmStyle) {-->
+<!--        const pcm = buildBgmPCM(state.bgmStyle, 12.0, audioCtx.sampleRate);-->
+<!--        const b = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);-->
+<!--        b.copyToChannel(pcm, 0);-->
+<!--        b._style = state.bgmStyle;-->
+<!--        state.bgmBuffer = b;-->
+<!--      }-->
+<!--      bgmNode = audioCtx.createBufferSource();-->
+<!--      bgmNode.buffer = state.bgmBuffer;-->
+<!--      bgmNode.loop = true;-->
+<!--      bgmNode.connect(bgmGain);-->
+<!--      bgmNode.start(0, offsetSec % state.bgmBuffer.duration);-->
+<!--    }-->
+<!--    playOffsetSec = offsetSec;-->
+<!--    playStartCtxTime = audioCtx.currentTime;-->
+<!--  }-->
+
+<!--  function stopAudioNodes() {-->
+<!--    if (voiceNode) { try { voiceNode.stop(); } catch (_) {} voiceNode.disconnect(); voiceNode = null; }-->
+<!--    if (bgmNode) { try { bgmNode.stop(); } catch (_) {} bgmNode.disconnect(); bgmNode = null; }-->
+<!--  }-->
+
+<!--  // ==================== TTS 合成与剪气口拼接 ====================-->
+<!--  const statusBar = document.getElementById('statusBar');-->
+<!--  const statusTxt = document.getElementById('statusTxt');-->
+<!--  const scriptBox = document.getElementById('scriptBox');-->
+<!--  const scriptStat = document.getElementById('scriptStat');-->
+<!--  const voiceSelect = document.getElementById('voiceSelect');-->
+<!--  const rateRange = document.getElementById('rateRange');-->
+<!--  const rateVal = document.getElementById('rateVal');-->
+<!--  const pitchRange = document.getElementById('pitchRange');-->
+<!--  const pitchVal = document.getElementById('pitchVal');-->
+<!--  const gapFirstRange = document.getElementById('gapFirstRange');-->
+<!--  const gapFirstVal = document.getElementById('gapFirstVal');-->
+<!--  const gapRestRange = document.getElementById('gapRestRange');-->
+<!--  const gapRestVal = document.getElementById('gapRestVal');-->
+<!--  const trimSelect = document.getElementById('trimSelect');-->
+<!--  const trimVal = document.getElementById('trimVal');-->
+<!--  const preview3Btn = document.getElementById('preview3Btn');-->
+<!--  const synthAllBtn = document.getElementById('synthAllBtn');-->
+<!--  const exportAudBtn = document.getElementById('exportAudBtn');-->
+<!--  const exportMp4Btn = document.getElementById('exportMp4Btn');-->
+<!--  const abortMp4Btn = document.getElementById('abortMp4Btn');-->
+<!--  const exportHtmlBtn = document.getElementById('exportHtmlBtn');-->
+<!--  const exportInfo = document.getElementById('exportInfo');-->
+<!--  const pWrap = document.getElementById('pWrap');-->
+<!--  const pFill = document.getElementById('pFill');-->
+<!--  const pTxt = document.getElementById('pTxt');-->
+<!--  const pPct = document.getElementById('pPct');-->
+<!--  const mp4PWrap = document.getElementById('mp4PWrap');-->
+<!--  const mp4PFill = document.getElementById('mp4PFill');-->
+<!--  const mp4PTxt = document.getElementById('mp4PTxt');-->
+<!--  const mp4PPct = document.getElementById('mp4PPct');-->
+<!--  const tlBox = document.getElementById('tlBox');-->
+<!--  const durMeta = document.getElementById('durMeta');-->
+<!--  const scrubber = document.getElementById('scrubber');-->
+<!--  const timeTxt = document.getElementById('timeTxt');-->
+<!--  const playBtn = document.getElementById('playBtn');-->
+
+<!--  function parseLines(raw) {-->
+<!--    return raw.split(/\r?\n/).map(s => s.trim())-->
+<!--      .filter(s => s && !/^\d+$/.test(s) && !/^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*&ndash;&gt;/.test(s));-->
+<!--  }-->
+
+<!--  function updateScriptStats() {-->
+<!--    const lines = parseLines(scriptBox.value);-->
+<!--    const chars = lines.join('').replace(/\*\*/g, '').length;-->
+<!--    scriptStat.textContent = `${lines.length} 句 · ${chars} 字`;-->
+<!--    const ok = state.engineReady && lines.length > 0;-->
+<!--    preview3Btn.disabled = !ok;-->
+<!--    synthAllBtn.disabled = !ok;-->
+<!--  }-->
+
+<!--  async function checkEngine() {-->
+<!--    statusBar.className = 'statusBar st-bad';-->
+<!--    statusTxt.textContent = '⏳ 正在连接本地 Vibe配音引擎...';-->
+<!--    try {-->
+<!--      const res = await fetch(`${API_BASE}/health`);-->
+<!--      const data = await res.json();-->
+<!--      if (!data.ok) throw new Error();-->
+<!--      state.engineReady = true;-->
+<!--      statusBar.className = 'statusBar st-ok';-->
+<!--      statusTxt.textContent = `✅ 已直连本地配音引擎 (edge-tts ${data.version || ''})`;-->
+
+<!--      const vRes = await fetch(`${API_BASE}/voices`);-->
+<!--      const vData = await vRes.json();-->
+<!--      if (Array.isArray(vData.voices) && vData.voices.length) {-->
+<!--        const prev = voiceSelect.value;-->
+<!--        voiceSelect.innerHTML = vData.voices.map(v => `<option value="${v.ShortName}">${v.FriendlyName || v.ShortName}</option>`).join('');-->
+<!--        if ([...voiceSelect.options].some(o => o.value === prev)) voiceSelect.value = prev;-->
+<!--      }-->
+<!--    } catch {-->
+<!--      state.engineReady = false;-->
+<!--      statusBar.className = 'statusBar st-bad';-->
+<!--      statusTxt.textContent = '❌ 未检测到 Vibe配音引擎.exe（仍可用无配音预览或导入本地MP3）';-->
+<!--    }-->
+<!--    updateScriptStats();-->
+<!--  }-->
+
+<!--  async function fetchSentenceMP3(text, voice, rate, pitch) {-->
+<!--    const clean = text.replace(/\*\*/g, '');-->
+<!--    const key = `${voice}|${rate}|${pitch}|${clean}`;-->
+<!--    if (audioCache.has(key)) return audioCache.get(key).slice(0);-->
+<!--    const res = await fetch(`${API_BASE}/tts`, {-->
+<!--      method: 'POST',-->
+<!--      headers: { 'Content-Type': 'application/json' },-->
+<!--      body: JSON.stringify({ text: clean, voice, rate, pitch })-->
+<!--    });-->
+<!--    if (!res.ok) throw new Error(`HTTP ${res.status}`);-->
+<!--    const buf = await res.arrayBuffer();-->
+<!--    audioCache.set(key, buf.slice(0));-->
+<!--    return buf;-->
+<!--  }-->
+
+<!--  function trimSilence(floatArr, sr, doTrim) {-->
+<!--    if (!doTrim || !floatArr.length) return floatArr;-->
+<!--    const thr = 0.012;-->
+<!--    let s = 0; while (s < floatArr.length && Math.abs(floatArr[s]) < thr) s++;-->
+<!--    let e = floatArr.length - 1; while (e > s && Math.abs(floatArr[e]) < thr) e&#45;&#45;;-->
+<!--    if (e <= s) return floatArr.slice(0, Math.min(floatArr.length, Math.floor(0.1 * sr)));-->
+<!--    const s0 = Math.max(0, s - Math.floor(0.015 * sr));-->
+<!--    const s1 = Math.min(floatArr.length, e + Math.floor(0.025 * sr));-->
+<!--    const out = floatArr.slice(s0, s1);-->
+<!--    const fade = Math.min(Math.floor(0.005 * sr), Math.floor(out.length / 4));-->
+<!--    for (let i = 0; i < fade; i++) {-->
+<!--      out[i] *= i / fade;-->
+<!--      out[out.length - 1 - i] *= i / fade;-->
+<!--    }-->
+<!--    return out;-->
+<!--  }-->
+
+<!--  async function synthesizeAndBind(isPreview3) {-->
+<!--    const all = parseLines(scriptBox.value);-->
+<!--    const lines = isPreview3 ? all.slice(0, 3) : all;-->
+<!--    if (!lines.length) return;-->
+
+<!--    pause();-->
+<!--    preview3Btn.disabled = true;-->
+<!--    synthAllBtn.disabled = true;-->
+<!--    pWrap.classList.add('show');-->
+
+<!--    ensureAudioCtx();-->
+<!--    const voice = voiceSelect.value;-->
+<!--    const rate = rateVal.textContent;-->
+<!--    const pitch = pitchVal.textContent;-->
+<!--    const gap1 = Number(gapFirstRange.value) / 1000;-->
+<!--    const gapN = Number(gapRestRange.value) / 1000;-->
+<!--    const doTrim = trimSelect.value === '1';-->
+
+<!--    try {-->
+<!--      const segs = [];-->
+<!--      for (let i = 0; i < lines.length; i++) {-->
+<!--        const pct = ((i + 1) / lines.length) * 85;-->
+<!--        pFill.style.width = `${pct.toFixed(1)}%`;-->
+<!--        pPct.textContent = `${Math.round(pct)}%`;-->
+<!--        pTxt.textContent = `合成第 ${i + 1}/${lines.length} 句：${lines[i].replace(/\*\*/g, '').slice(0, 14)}...`;-->
+
+<!--        const ab = await fetchSentenceMP3(lines[i], voice, rate, pitch);-->
+<!--        const dec = await audioCtx.decodeAudioData(ab);-->
+<!--        const mono = trimSilence(dec.getChannelData(0), dec.sampleRate, doTrim);-->
+<!--        segs.push({ text: lines[i], samples: mono, sr: dec.sampleRate });-->
+<!--      }-->
+
+<!--      const sr = segs[0].sr;-->
+<!--      let totalLen = 0;-->
+<!--      const timeline = [];-->
+<!--      for (let i = 0; i < segs.length; i++) {-->
+<!--        const start = totalLen / sr;-->
+<!--        totalLen += segs[i].samples.length;-->
+<!--        const end = totalLen / sr;-->
+<!--        timeline.push({ idx: i + 1, start, end, text: segs[i].text, prop: detectProp(segs[i].text) });-->
+<!--        if (i < segs.length - 1) totalLen += Math.round((i < 2 ? gap1 : gapN) * sr);-->
+<!--      }-->
+
+<!--      // 末尾增加 1.5s 留白收尾-->
+<!--      const tailLen = Math.round(1.5 * sr);-->
+<!--      const merged = new Float32Array(totalLen + tailLen);-->
+<!--      let cur = 0;-->
+<!--      for (let i = 0; i < segs.length; i++) {-->
+<!--        merged.set(segs[i].samples, cur);-->
+<!--        cur += segs[i].samples.length;-->
+<!--        if (i < segs.length - 1) cur += Math.round((i < 2 ? gap1 : gapN) * sr);-->
+<!--      }-->
+<!--      if (timeline.length) timeline[timeline.length - 1].end = (totalLen + tailLen) / sr;-->
+
+<!--      const aBuf = audioCtx.createBuffer(1, merged.length, sr);-->
+<!--      aBuf.copyToChannel(merged, 0);-->
+
+<!--      state.voiceSamples = merged;-->
+<!--      state.voiceSr = sr;-->
+<!--      state.audioBuffer = aBuf;-->
+<!--      state.hasRealVoice = true;-->
+<!--      state.cues = timeline;-->
+<!--      state.duration = Math.max(1, merged.length / sr);-->
+<!--      state.t = 0;-->
+
+<!--      exportAudBtn.disabled = false;-->
+<!--      pFill.style.width = '100%';-->
+<!--      pPct.textContent = '100%';-->
+<!--      pTxt.textContent = `✅ 合成并对齐完成（${state.duration.toFixed(1)}s），现在可直接点下方“极速导出真 MP4”！`;-->
+
+<!--      refreshTimelineUI();-->
+<!--      seekTo(0);-->
+<!--      play();-->
+<!--    } catch (err) {-->
+<!--      pTxt.textContent = `❌ 合成失败：${err.message}`;-->
+<!--    } finally {-->
+<!--      updateScriptStats();-->
+<!--    }-->
+<!--  }-->
+
+<!--  // ==================== 极速离线 WebCodecs 导出真 MP4 (H.264 + AAC) ====================-->
+<!--  let abortMp4Requested = false;-->
+
+<!--  async function findSupportedVideoCodec(w, h, fps, bitrate) {-->
+<!--    const list = [-->
+<!--      'avc1.640034', 'avc1.640032', 'avc1.64002a', 'avc1.640028',-->
+<!--      'avc1.4d0034', 'avc1.4d0032', 'avc1.4d002a', 'avc1.4d0028',-->
+<!--      'avc1.42E02A', 'avc1.42E01E'-->
+<!--    ];-->
+<!--    for (const codec of list) {-->
+<!--      const r = await VideoEncoder.isConfigSupported({ codec, width: w, height: h, bitrate, framerate: fps });-->
+<!--      if (r.supported) return codec;-->
+<!--    }-->
+<!--    return null;-->
+<!--  }-->
+
+<!--  function setMp4Progress(pct, txt) {-->
+<!--    mp4PFill.style.width = `${clamp(pct, 0, 100).toFixed(1)}%`;-->
+<!--    mp4PPct.textContent = `${Math.round(pct)}%`;-->
+<!--    mp4PTxt.textContent = txt;-->
+<!--  }-->
+
+<!--  exportMp4Btn.addEventListener('click', async () => {-->
+<!--    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') {-->
+<!--      exportInfo.textContent = '❌ 当前环境不支持 WebCodecs 或未加载 mp4-muxer（请用新版 Chrome/Edge 联网打开，或点“导出独立 HTML”配合 导出视频工具Pro.html）。';-->
+<!--      return;-->
+<!--    }-->
+
+<!--    pause();-->
+<!--    abortMp4Requested = false;-->
+<!--    state.isExportingMp4 = true;-->
+<!--    exportMp4Btn.disabled = true;-->
+<!--    abortMp4Btn.style.display = 'inline-flex';-->
+<!--    abortMp4Btn.disabled = false;-->
+<!--    mp4PWrap.classList.add('show');-->
+<!--    exportInfo.textContent = '';-->
+
+<!--    const W = state.W, H = state.H;-->
+<!--    const fps = Number(document.getElementById('fpsSelect').value);-->
+<!--    const bitrate = Number(document.getElementById('bitrateSelect').value);-->
+<!--    const dur = state.duration;-->
+
+<!--    try {-->
+<!--      setMp4Progress(2, '正在检测 H.264 硬件编码器...');-->
+<!--      const vCodec = await findSupportedVideoCodec(W, H, fps, bitrate);-->
+<!--      if (!vCodec) throw new Error('当前设备不支持该分辨率 H.264 硬件编码');-->
+
+<!--      let useAudio = false;-->
+<!--      let mixPcm = null;-->
+<!--      const sr = 44100;-->
+<!--      if (typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {-->
+<!--        const aSup = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 1, sampleRate: sr, bitrate: 128000 });-->
+<!--        if (aSup.supported) {-->
+<!--          setMp4Progress(5, '正在生成人声智能闪避混音音轨...');-->
+<!--          mixPcm = await buildFinalMixPCM(sr);-->
+<!--          useAudio = true;-->
+<!--        }-->
+<!--      }-->
+
+<!--      const muxer = new Mp4Muxer.Muxer({-->
+<!--        target: new Mp4Muxer.ArrayBufferTarget(),-->
+<!--        video: { codec: 'avc', width: W, height: H },-->
+<!--        audio: useAudio ? { codec: 'aac', numberOfChannels: 1, sampleRate: sr } : undefined,-->
+<!--        fastStart: 'in-memory'-->
+<!--      });-->
+
+<!--      let encErr = null;-->
+<!--      const videoEncoder = new VideoEncoder({-->
+<!--        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),-->
+<!--        error: e => { encErr = e; }-->
+<!--      });-->
+<!--      videoEncoder.configure({ codec: vCodec, width: W, height: H, bitrate, framerate: fps });-->
+
+<!--      let audioEncoder = null;-->
+<!--      if (useAudio && mixPcm) {-->
+<!--        audioEncoder = new AudioEncoder({-->
+<!--          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),-->
+<!--          error: e => { encErr = e; }-->
+<!--        });-->
+<!--        audioEncoder.configure({ codec: 'mp4a.40.2', numberOfChannels: 1, sampleRate: sr, bitrate: 128000 });-->
+
+<!--        const chunkSize = 1024;-->
+<!--        for (let off = 0; off < mixPcm.length; off += chunkSize) {-->
+<!--          if (abortMp4Requested) throw new Error('已取消导出');-->
+<!--          while (audioEncoder.encodeQueueSize > 32) await new Promise(r => setTimeout(r, 2));-->
+<!--          const end = Math.min(mixPcm.length, off + chunkSize);-->
+<!--          const ad = new AudioData({-->
+<!--            format: 'f32',-->
+<!--            sampleRate: sr,-->
+<!--            numberOfFrames: end - off,-->
+<!--            numberOfChannels: 1,-->
+<!--            timestamp: Math.round((off / sr) * 1_000_000),-->
+<!--            data: mixPcm.subarray(off, end)-->
+<!--          });-->
+<!--          audioEncoder.encode(ad);-->
+<!--          ad.close();-->
+<!--        }-->
+<!--      }-->
+
+<!--      const totalFrames = Math.round(dur * fps);-->
+<!--      const frameDurUs = Math.round(1_000_000 / fps);-->
+<!--      const t0 = performance.now();-->
+
+<!--      for (let i = 0; i < totalFrames; i++) {-->
+<!--        if (abortMp4Requested) {-->
+<!--          videoEncoder.close();-->
+<!--          if (audioEncoder) audioEncoder.close();-->
+<!--          throw new Error('用户已中止导出');-->
+<!--        }-->
+<!--        if (encErr) throw encErr;-->
+<!--        while (videoEncoder.encodeQueueSize > 5) await new Promise(r => setTimeout(r, 3));-->
+
+<!--        const t = i / fps;-->
+<!--        renderFrame(t);-->
+
+<!--        const vf = new VideoFrame(canvas, { timestamp: Math.round(t * 1_000_000), duration: frameDurUs });-->
+<!--        videoEncoder.encode(vf, { keyFrame: i % (fps * 2) === 0 });-->
+<!--        vf.close();-->
+
+<!--        if (i % 8 === 0 || i === totalFrames - 1) {-->
+<!--          const elap = Math.max(0.05, (performance.now() - t0) / 1000);-->
+<!--          const speed = (i + 1) / elap;-->
+<!--          const eta = Math.max(0, (totalFrames - i - 1) / speed);-->
+<!--          setMp4Progress(8 + ((i + 1) / totalFrames) * 89, `极速压制中：${i + 1}/${totalFrames} 帧 (${speed.toFixed(0)} fps · 剩 ${eta.toFixed(1)}s)`);-->
+<!--          await new Promise(r => setTimeout(r, 0));-->
+<!--        }-->
+<!--      }-->
+
+<!--      setMp4Progress(98, '正在封装 MP4 文件...');-->
+<!--      await videoEncoder.flush();-->
+<!--      videoEncoder.close();-->
+<!--      if (audioEncoder) { await audioEncoder.flush(); audioEncoder.close(); }-->
+<!--      muxer.finalize();-->
+
+<!--      const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });-->
+<!--      const ratioTag = state.aspect.replace(':', 'x');-->
+<!--      const fileName = `Vibe动态故事_${ratioTag}_${Math.round(dur)}s.mp4`;-->
+<!--      const a = document.createElement('a');-->
+<!--      a.href = URL.createObjectURL(blob);-->
+<!--      a.download = fileName;-->
+<!--      a.click();-->
+
+<!--      const cost = ((performance.now() - t0) / 1000).toFixed(1);-->
+<!--      setMp4Progress(100, `✅ 导出成功！用时仅 ${cost} 秒 · 体积 ${(blob.size / 1024 / 1024).toFixed(1)} MB`);-->
+<!--      exportInfo.textContent = `🎉 真 MP4 已保存（${fileName}），可直接在 Windows / 手机 / 剪映播放，零花屏！`;-->
+<!--    } catch (err) {-->
+<!--      setMp4Progress(0, `⚠️ ${err.message}`);-->
+<!--      if (!abortMp4Requested) exportInfo.textContent = `导出异常：${err.message}`;-->
+<!--    } finally {-->
+<!--      state.isExportingMp4 = false;-->
+<!--      exportMp4Btn.disabled = false;-->
+<!--      abortMp4Btn.style.display = 'none';-->
+<!--      renderFrame(state.t);-->
+<!--    }-->
+<!--  });-->
+
+<!--  abortMp4Btn.addEventListener('click', () => {-->
+<!--    abortMp4Requested = true;-->
+<!--    abortMp4Btn.disabled = true;-->
+<!--  });-->
+
+<!--  // ==================== 导出独立可运行 HTML（完全兼容 导出视频工具Pro.html） ====================-->
+<!--  function floatToInt16B64(f32) {-->
+<!--    if (!f32 || !f32.length) return '';-->
+<!--    const u8 = new Uint8Array(f32.length * 2);-->
+<!--    const dv = new DataView(u8.buffer);-->
+<!--    for (let i = 0; i < f32.length; i++) {-->
+<!--      const s = clamp(f32[i], -1, 1);-->
+<!--      dv.setInt16(i * 2, s < 0 ? s * 32768 : s * 32767, true);-->
+<!--    }-->
+<!--    let bin = '';-->
+<!--    for (let i = 0; i < u8.length; i += 0x8000) {-->
+<!--      bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));-->
+<!--    }-->
+<!--    return btoa(bin);-->
+<!--  }-->
+
+<!--  exportHtmlBtn.addEventListener('click', async () => {-->
+<!--    exportInfo.textContent = '正在打包独立动画 HTML...';-->
+<!--    let b64Voice = '';-->
+<!--    const outSr = 22050;-->
+<!--    if (state.voiceSamples && state.voiceSamples.length > 0) {-->
+<!--      const off = new OfflineAudioContext(1, Math.ceil(state.duration * outSr), outSr);-->
+<!--      const b = off.createBuffer(1, state.voiceSamples.length, state.voiceSr);-->
+<!--      b.getChannelData(0).set(state.voiceSamples);-->
+<!--      const src = off.createBufferSource();-->
+<!--      src.buffer = b;-->
+<!--      src.connect(off.destination);-->
+<!--      src.start(0);-->
+<!--      const res = await off.startRendering();-->
+<!--      b64Voice = floatToInt16B64(res.getChannelData(0));-->
+<!--    }-->
+
+<!--    const bakedState = {-->
+<!--      aspect: state.aspect,-->
+<!--      W: state.W,-->
+<!--      H: state.H,-->
+<!--      theme: state.theme,-->
+<!--      animStyle: state.animStyle,-->
+<!--      accent: state.accent,-->
+<!--      fontScale: state.fontScale,-->
+<!--      fxLevel: state.fxLevel,-->
+<!--      bgmStyle: state.bgmStyle,-->
+<!--      bgmVol: state.bgmVol,-->
+<!--      cues: state.cues,-->
+<!--      duration: state.duration,-->
+<!--      voiceSr: outSr-->
+<!--    };-->
+
+<!--    const fnPack = [-->
+<!--      createRNG, clamp, lerp, mapRange, easeOutCubic, easeOutBack, makePattern,-->
+<!--      roundRect, drawGlow, drawPropCard, drawSpectrum, parseHighlights, wrapStyledText,-->
+<!--      drawDynamicText, findCueIdx, computeAudioSpectrumAt, renderCinema, renderDetective,-->
+<!--      renderPoster, renderVoid, renderChat, renderFrame, buildBgmPCM-->
+<!--    ].map(f => f.toString()).join('\n\n');-->
+
+<!--    const closeTag = '<' + '/script>';-->
+<!--    const docHtml = `<!DOCTYPE html>-->
+<!--<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>-->
+<!--<title>Vibe 独立故事成片</title>-->
+<!--<style>-->
+<!--  *{box-sizing:border-box;margin:0;padding:0}-->
+<!--  html,body{width:100%;height:100%;background:#09090c;display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",sans-serif}-->
+<!--  canvas{max-width:100vw;max-height:100vh;width:auto;height:auto;display:block}-->
+<!--  #startOverlay{position:fixed;inset:0;background:rgba(10,10,14,0.86);color:#f5a623;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;cursor:pointer;z-index:10}-->
+<!--  #startOverlay.hidden,.hide-ui #startOverlay{display:none!important}-->
+<!--</style></head><body>-->
+<!--<canvas id="stage" width="${state.W}" height="${state.H}"></canvas>-->
+<!--<div id="startOverlay">▶ 点击播放有声动态故事</div>-->
+<!--<script>-->
+<!--(() => {-->
+<!--  'use strict';-->
+<!--  const FONT = ${JSON.stringify(FONT)};-->
+<!--  const SERIF = ${JSON.stringify(SERIF)};-->
+<!--  const AUTO_KW_RE = /([零一二两三四五六七八九十百千万\\d]+(?:万|千|百|十)?(?:块钱|块|元|分钟|秒|天|年|个|次|条|张)?|自愿放弃|身份证|借条|未接来电|飞行模式|红色礼金账本|婚庆大群|羊汤|沙县拌面)/g;-->
+<!--  const DFT_N = 64, DFT_BINS = 32;-->
+<!--  const COS_TAB = new Float32Array(DFT_BINS * DFT_N);-->
+<!--  const SIN_TAB = new Float32Array(DFT_BINS * DFT_N);-->
+<!--  for (let k = 0; k < DFT_BINS; k++) {-->
+<!--    for (let n = 0; n < DFT_N; n++) {-->
+<!--      const ang = (2 * Math.PI * (k + 1) * n) / DFT_N;-->
+<!--      COS_TAB[k * DFT_N + n] = Math.cos(ang);-->
+<!--      SIN_TAB[k * DFT_N + n] = Math.sin(ang);-->
+<!--    }-->
+<!--  }-->
+<!--  const state = Object.assign(${JSON.stringify(bakedState)}, {-->
+<!--    t: 0, playing: false, isExportingMp4: false, voiceEnergy: 0,-->
+<!--    spectrum: new Array(32).fill(0), voiceSamples: null-->
+<!--  });-->
+<!--  const B64_VOICE = "${b64Voice}";-->
+<!--  if (B64_VOICE) {-->
+<!--    const bin = atob(B64_VOICE);-->
+<!--    const bytes = new Uint8Array(bin.length);-->
+<!--    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);-->
+<!--    const dv = new DataView(bytes.buffer);-->
+<!--    const f32 = new Float32Array(bytes.length / 2);-->
+<!--    for (let i = 0; i < f32.length; i++) f32[i] = dv.getInt16(i * 2, true) / 32768;-->
+<!--    state.voiceSamples = f32;-->
+<!--  }-->
+<!--  const canvas = document.getElementById('stage');-->
+<!--  const ctx = canvas.getContext('2d', { alpha: false });-->
+<!--  ${fnPack}-->
+<!--  const filmGrain = makePattern(256, 202699, 20, false);-->
+<!--  const paperGrain = makePattern(256, 88123, 34, true);-->
+
+<!--  function renderAudioSync(sr) {-->
+<!--    const n = Math.floor(state.duration * sr);-->
+<!--    const out = new Float32Array(n);-->
+<!--    const bgm = buildBgmPCM(state.bgmStyle, state.duration, sr);-->
+<!--    const baseBgm = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+<!--    if (!state.voiceSamples) {-->
+<!--      for (let i = 0; i < n; i++) out[i] = Math.tanh(bgm[i] * baseBgm);-->
+<!--      return out;-->
+<!--    }-->
+<!--    const ratio = state.voiceSr / sr;-->
+<!--    for (let i = 0; i < n; i++) {-->
+<!--      const si = Math.floor(i * ratio);-->
+<!--      const v = si < state.voiceSamples.length ? state.voiceSamples[si] : 0;-->
+<!--      out[i] = Math.tanh(v * 0.96 + bgm[i] * baseBgm * 0.65);-->
+<!--    }-->
+<!--    return out;-->
+<!--  }-->
+
+<!--  window.__duration = state.duration;-->
+<!--  window.__seekTo = t => { state.t = clamp(Number(t)||0, 0, state.duration); renderFrame(state.t); return canvas; };-->
+<!--  window.__getCanvas = () => canvas;-->
+<!--  window.__setExportMode = on => { if (on) document.body.classList.add('hide-ui'); else document.body.classList.remove('hide-ui'); };-->
+<!--  window.__renderAudio = (sr = 44100) => renderAudioSync(sr);-->
+
+<!--  const ov = document.getElementById('startOverlay');-->
+<!--  let ac = null, src = null, tStart = 0;-->
+<!--  ov.addEventListener('click', () => {-->
+<!--    ov.classList.add('hidden');-->
+<!--    ac = new (window.AudioContext || window.webkitAudioContext)();-->
+<!--    const pcm = renderAudioSync(ac.sampleRate);-->
+<!--    const buf = ac.createBuffer(1, pcm.length, ac.sampleRate);-->
+<!--    buf.copyToChannel(pcm, 0);-->
+<!--    src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);-->
+<!--    src.start(0); tStart = ac.currentTime; state.playing = true;-->
+<!--  });-->
+<!--  function loop() {-->
+<!--    if (state.playing && ac) {-->
+<!--      state.t = ac.currentTime - tStart;-->
+<!--      if (state.t >= state.duration) { state.t = state.duration; state.playing = false; }-->
+<!--      renderFrame(state.t);-->
+<!--    }-->
+<!--    requestAnimationFrame(loop);-->
+<!--  }-->
+<!--  renderFrame(0);-->
+<!--  requestAnimationFrame(loop);-->
+<!--})();-->
+<!--${closeTag}</body></html>`;-->
+
+<!--    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });-->
+<!--    const a = document.createElement('a');-->
+<!--    a.href = URL.createObjectURL(blob);-->
+<!--    a.download = `Vibe独立动画成片_${state.aspect.replace(':', 'x')}_${Math.round(state.duration)}s.html`;-->
+<!--    a.click();-->
+<!--    exportInfo.textContent = '✅ 已导出独立动画 HTML！可直接打开播放，也可拖进你的【导出视频工具Pro.html】做二次导出。';-->
+<!--  });-->
+
+<!--  // ==================== 纯音频导出 ====================-->
+<!--  function encodeWav(samples, sr) {-->
+<!--    const buf = new ArrayBuffer(44 + samples.length * 2);-->
+<!--    const v = new DataView(buf);-->
+<!--    const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };-->
+<!--    wStr(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); wStr(8, 'WAVE');-->
+<!--    wStr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);-->
+<!--    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);-->
+<!--    wStr(36, 'data'); v.setUint32(40, samples.length * 2, true);-->
+<!--    let off = 44;-->
+<!--    for (let i = 0; i < samples.length; i++) {-->
+<!--      const s = clamp(samples[i], -1, 1);-->
+<!--      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);-->
+<!--      off += 2;-->
+<!--    }-->
+<!--    return new Blob([v], { type: 'audio/wav' });-->
+<!--  }-->
+
+<!--  exportAudBtn.addEventListener('click', () => {-->
+<!--    if (!state.voiceSamples) return;-->
+<!--    let blob, ext = '.wav';-->
+<!--    if (typeof lamejs !== 'undefined' && lamejs.Mp3Encoder) {-->
+<!--      try {-->
+<!--        const enc = new lamejs.Mp3Encoder(1, state.voiceSr, 128);-->
+<!--        const i16 = new Int16Array(state.voiceSamples.length);-->
+<!--        for (let i = 0; i < i16.length; i++) {-->
+<!--          const s = clamp(state.voiceSamples[i], -1, 1);-->
+<!--          i16[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);-->
+<!--        }-->
+<!--        const chunks = [];-->
+<!--        for (let i = 0; i < i16.length; i += 1152) {-->
+<!--          const b = enc.encodeBuffer(i16.subarray(i, i + 1152));-->
+<!--          if (b.length) chunks.push(new Uint8Array(b));-->
+<!--        }-->
+<!--        const t = enc.flush();-->
+<!--        if (t.length) chunks.push(new Uint8Array(t));-->
+<!--        blob = new Blob(chunks, { type: 'audio/mp3' });-->
+<!--        ext = '.mp3';-->
+<!--      } catch {}-->
+<!--    }-->
+<!--    if (!blob) blob = encodeWav(state.voiceSamples, state.voiceSr);-->
+<!--    const a = document.createElement('a');-->
+<!--    a.href = URL.createObjectURL(blob);-->
+<!--    a.download = `Vibe故事配音_${state.duration.toFixed(1)}s${ext}`;-->
+<!--    a.click();-->
+<!--  });-->
+
+<!--  // ==================== 播放、缩放适配与事件绑定 ====================-->
+<!--  function resizeShell() {-->
+<!--    const area = document.getElementById('stageArea');-->
+<!--    const shell = document.getElementById('canvasShell');-->
+<!--    const aw = area.clientWidth - (document.body.classList.contains('pure-mode') ? 0 : 36);-->
+<!--    const ah = area.clientHeight - (document.body.classList.contains('pure-mode') ? 0 : 76);-->
+<!--    const ratio = state.W / state.H;-->
+<!--    let w = aw, h = w / ratio;-->
+<!--    if (h > ah) { h = ah; w = h * ratio; }-->
+<!--    shell.style.width = `${Math.max(120, Math.floor(w))}px`;-->
+<!--    shell.style.height = `${Math.max(120, Math.floor(h))}px`;-->
+<!--  }-->
+<!--  window.addEventListener('resize', resizeShell);-->
+
+<!--  function formatMMSS(sec) {-->
+<!--    const s = Math.max(0, Math.floor(sec));-->
+<!--    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;-->
+<!--  }-->
+
+<!--  let lastTlIdx = -1;-->
+<!--  function updateUI() {-->
+<!--    scrubber.max = state.duration.toFixed(2);-->
+<!--    scrubber.value = state.t.toFixed(2);-->
+<!--    timeTxt.textContent = `${formatMMSS(state.t)} / ${formatMMSS(state.duration)}`;-->
+<!--    playBtn.textContent = state.playing ? '⏸ 暂停' : '▶ 播放';-->
+
+<!--    const cur = findCueIdx(state.t);-->
+<!--    if (cur !== lastTlIdx) {-->
+<!--      lastTlIdx = cur;-->
+<!--      const rows = tlBox.children;-->
+<!--      for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('cur', i === cur);-->
+<!--      if (rows[cur]) rows[cur].scrollIntoView({ block: 'nearest' });-->
+<!--    }-->
+<!--  }-->
+
+<!--  function refreshTimelineUI() {-->
+<!--    durMeta.textContent = `总长 ${formatMMSS(state.duration)}`;-->
+<!--    tlBox.innerHTML = '';-->
+<!--    state.cues.forEach((c, i) => {-->
+<!--      const div = document.createElement('div');-->
+<!--      div.className = 'tlRow';-->
+<!--      div.innerHTML = `<span class="tlT">${c.start.toFixed(1)}s</span><span class="tlTxt">${i + 1}. ${c.text.replace(/\*\*/g, '')}</span>`;-->
+<!--      div.addEventListener('click', () => seekTo(c.start + 0.01));-->
+<!--      tlBox.appendChild(div);-->
+<!--    });-->
+<!--    updateUI();-->
+<!--  }-->
+
+<!--  function buildSilentDemoCues() {-->
+<!--    const lines = parseLines(scriptBox.value);-->
+<!--    if (!lines.length) return;-->
+<!--    const totalChars = lines.reduce((a, b) => a + b.replace(/\*\*/g, '').length, 0) || 1;-->
+<!--    const estDur = Math.max(15, totalChars / 5.2);-->
+<!--    let cur = 0;-->
+<!--    state.cues = lines.map((txt, i) => {-->
+<!--      const len = Math.max(4, txt.replace(/\*\*/g, '').length);-->
+<!--      const d = (len / totalChars) * estDur;-->
+<!--      const obj = { idx: i + 1, start: cur, end: cur + d, text: txt, prop: detectProp(txt) };-->
+<!--      cur += d;-->
+<!--      return obj;-->
+<!--    });-->
+<!--    state.duration = estDur;-->
+<!--    state.hasRealVoice = false;-->
+<!--    state.voiceSamples = null;-->
+<!--    state.audioBuffer = null;-->
+<!--    refreshTimelineUI();-->
+<!--  }-->
+
+<!--  function play() {-->
+<!--    if (!state.cues.length) buildSilentDemoCues();-->
+<!--    if (state.t >= state.duration - 0.05) state.t = 0;-->
+<!--    state.playing = true;-->
+<!--    startAudioNodes(state.t);-->
+<!--    updateUI();-->
+<!--  }-->
+
+<!--  function pause() {-->
+<!--    state.playing = false;-->
+<!--    stopAudioNodes();-->
+<!--    updateUI();-->
+<!--  }-->
+
+<!--  function seekTo(sec) {-->
+<!--    state.t = clamp(sec, 0, state.duration);-->
+<!--    renderFrame(state.t);-->
+<!--    updateUI();-->
+<!--    if (state.playing) startAudioNodes(state.t);-->
+<!--  }-->
+
+<!--  document.querySelectorAll('[data-aspect]').forEach(btn => {-->
+<!--    btn.addEventListener('click', () => {-->
+<!--      document.querySelectorAll('[data-aspect]').forEach(b => b.classList.remove('active'));-->
+<!--      btn.classList.add('active');-->
+<!--      state.aspect = btn.dataset.aspect;-->
+<!--      state.W = state.aspect === '9:16' ? 1080 : 1920;-->
+<!--      state.H = state.aspect === '9:16' ? 1920 : 1080;-->
+<!--      canvas.width = state.W;-->
+<!--      canvas.height = state.H;-->
+<!--      resizeShell();-->
+<!--      renderFrame(state.t);-->
+<!--    });-->
+<!--  });-->
+
+<!--  document.querySelectorAll('[data-theme]').forEach(btn => {-->
+<!--    btn.addEventListener('click', () => {-->
+<!--      document.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));-->
+<!--      btn.classList.add('active');-->
+<!--      state.theme = btn.dataset.theme;-->
+<!--      renderFrame(state.t);-->
+<!--    });-->
+<!--  });-->
+
+<!--  scriptBox.addEventListener('input', updateScriptStats);-->
+<!--  document.getElementById('applyDemoBtn').addEventListener('click', () => {-->
+<!--    scriptBox.value = SAMPLE_STORY.join('\n');-->
+<!--    updateScriptStats();-->
+<!--    buildSilentDemoCues();-->
+<!--    seekTo(0);-->
+<!--  });-->
+
+<!--  document.getElementById('txtInput').addEventListener('change', async e => {-->
+<!--    const f = e.target.files[0]; if (!f) return;-->
+<!--    const raw = await f.text();-->
+<!--    if (f.name.toLowerCase().endsWith('.srt')) {-->
+<!--      const blocks = raw.replace(/\r/g, '').trim().split(/\n\s*\n/);-->
+<!--      const toS = s => { const m = s.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? (+m[1])*3600+(+m[2])*60+(+m[3])+(+m[4])/1000 : 0; };-->
+<!--      const parsed = [];-->
+<!--      for (const b of blocks) {-->
+<!--        const ls = b.split('\n'); const ti = ls.findIndex(l => l.includes('&ndash;&gt;'));-->
+<!--        if (ti < 0) continue;-->
+<!--        const [a, z] = ls[ti].split('&ndash;&gt;');-->
+<!--        const txt = ls.slice(ti + 1).join(' ').trim();-->
+<!--        if (txt) parsed.push({ idx: parsed.length + 1, start: toS(a), end: toS(z), text: txt, prop: detectProp(txt) });-->
+<!--      }-->
+<!--      if (parsed.length) {-->
+<!--        scriptBox.value = parsed.map(x => x.text).join('\n');-->
+<!--        state.cues = parsed;-->
+<!--        state.duration = Math.max(state.duration, parsed[parsed.length - 1].end + 0.5);-->
+<!--        refreshTimelineUI();-->
+<!--      }-->
+<!--    } else {-->
+<!--      scriptBox.value = raw;-->
+<!--      buildSilentDemoCues();-->
+<!--    }-->
+<!--    updateScriptStats();-->
+<!--  });-->
+
+<!--  document.getElementById('localAudioInput').addEventListener('change', async e => {-->
+<!--    const f = e.target.files[0]; if (!f) return;-->
+<!--    ensureAudioCtx();-->
+<!--    const ab = await f.arrayBuffer();-->
+<!--    const dec = await audioCtx.decodeAudioData(ab);-->
+<!--    state.audioBuffer = dec;-->
+<!--    state.voiceSamples = dec.getChannelData(0);-->
+<!--    state.voiceSr = dec.sampleRate;-->
+<!--    state.hasRealVoice = true;-->
+<!--    state.duration = dec.duration;-->
+<!--    const lines = parseLines(scriptBox.value);-->
+<!--    if (lines.length) {-->
+<!--      const totalC = lines.reduce((a, b) => a + b.replace(/\*\*/g, '').length, 0) || 1;-->
+<!--      let c = 0;-->
+<!--      state.cues = lines.map((t, i) => {-->
+<!--        const d = (Math.max(4, t.replace(/\*\*/g, '').length) / totalC) * state.duration;-->
+<!--        const o = { idx: i + 1, start: c, end: c + d, text: t, prop: detectProp(t) };-->
+<!--        c += d; return o;-->
+<!--      });-->
+<!--    }-->
+<!--    exportAudBtn.disabled = false;-->
+<!--    refreshTimelineUI();-->
+<!--    seekTo(0);-->
+<!--  });-->
+
+<!--  rateRange.addEventListener('input', () => { const v = +rateRange.value; rateVal.textContent = v >= 0 ? `+${v}%` : `${v}%`; });-->
+<!--  pitchRange.addEventListener('input', () => { const v = +pitchRange.value; pitchVal.textContent = v >= 0 ? `+${v}Hz` : `${v}Hz`; });-->
+<!--  gapFirstRange.addEventListener('input', () => { gapFirstVal.textContent = `${gapFirstRange.value} ms`; });-->
+<!--  gapRestRange.addEventListener('input', () => { gapRestVal.textContent = `${gapRestRange.value} ms`; });-->
+<!--  trimSelect.addEventListener('change', () => { trimVal.textContent = trimSelect.value === '1' ? '开启' : '关闭'; });-->
+
+<!--  document.getElementById('animStyle').addEventListener('change', e => { state.animStyle = e.target.value; renderFrame(state.t); });-->
+<!--  document.getElementById('accentSelect').addEventListener('change', e => { state.accent = e.target.value; renderFrame(state.t); });-->
+<!--  document.getElementById('fontScaleRange').addEventListener('input', e => {-->
+<!--    state.fontScale = +e.target.value;-->
+<!--    document.getElementById('scaleVal').textContent = `${state.fontScale.toFixed(2)}x`;-->
+<!--    renderFrame(state.t);-->
+<!--  });-->
+<!--  document.getElementById('fxSelect').addEventListener('change', e => { state.fxLevel = e.target.value; renderFrame(state.t); });-->
+<!--  document.getElementById('bgmSelect').addEventListener('change', e => {-->
+<!--    state.bgmStyle = e.target.value;-->
+<!--    if (bgmGain) bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+<!--    if (state.playing) startAudioNodes(state.t);-->
+<!--  });-->
+<!--  document.getElementById('bgmVolRange').addEventListener('input', e => {-->
+<!--    state.bgmVol = (+e.target.value) / 100;-->
+<!--    document.getElementById('bgmVolVal').textContent = `${e.target.value}%`;-->
+<!--    if (bgmGain) bgmGain.gain.value = state.bgmStyle === 'none' ? 0 : state.bgmVol;-->
+<!--  });-->
+
+<!--  preview3Btn.addEventListener('click', () => synthesizeAndBind(true));-->
+<!--  synthAllBtn.addEventListener('click', () => synthesizeAndBind(false));-->
+<!--  document.getElementById('silentPreviewBtn').addEventListener('click', () => { buildSilentDemoCues(); seekTo(0); play(); });-->
+<!--  document.getElementById('retryBtn').addEventListener('click', checkEngine);-->
+
+<!--  playBtn.addEventListener('click', () => (state.playing ? pause() : play()));-->
+<!--  scrubber.addEventListener('input', e => seekTo(parseFloat(e.target.value)));-->
+<!--  document.getElementById('pureBtn').addEventListener('click', () => { document.body.classList.add('pure-mode'); resizeShell(); });-->
+<!--  document.getElementById('exitPureBtn').addEventListener('click', () => { document.body.classList.remove('pure-mode'); resizeShell(); });-->
+<!--  window.addEventListener('keydown', e => {-->
+<!--    if (e.key === 'Escape' && document.body.classList.contains('pure-mode')) {-->
+<!--      document.body.classList.remove('pure-mode'); resizeShell();-->
+<!--    }-->
+<!--  });-->
+
+<!--  let lastTs = performance.now();-->
+<!--  function tick(now) {-->
+<!--    const dt = Math.min(0.05, (now - lastTs) / 1000);-->
+<!--    lastTs = now;-->
+
+<!--    if (state.playing && !state.isExportingMp4) {-->
+<!--      if (state.hasRealVoice && audioCtx) {-->
+<!--        state.t = playOffsetSec + (audioCtx.currentTime - playStartCtxTime);-->
+<!--      } else {-->
+<!--        state.t += dt;-->
+<!--      }-->
+<!--      if (state.t >= state.duration) {-->
+<!--        state.t = state.duration;-->
+<!--        pause();-->
+<!--      }-->
+<!--      updateUI();-->
+<!--      renderFrame(state.t);-->
+<!--    }-->
+<!--    requestAnimationFrame(tick);-->
+<!--  }-->
+
+<!--  scriptBox.value = SAMPLE_STORY.join('\n');-->
+<!--  updateScriptStats();-->
+<!--  buildSilentDemoCues();-->
+<!--  resizeShell();-->
+<!--  renderFrame(0);-->
+<!--  checkEngine();-->
+<!--  requestAnimationFrame(tick);-->
+<!--})();-->
+<!--</script>-->
+<!--</body>-->
+<!--</html>-->

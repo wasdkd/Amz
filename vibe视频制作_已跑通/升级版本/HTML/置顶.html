@@ -1,0 +1,2328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>那个聊天框永远置顶的人，后来为什么不置顶了？</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a0908;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    color: #efe6d5;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stageWrap {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas {
+    display: block;
+    max-width: 100vw; max-height: 100vh;
+    aspect-ratio: 9 / 16;
+    background: #11100f;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+  }
+  #startOverlay {
+    position: fixed; inset: 0; z-index: 20;
+    background: radial-gradient(circle at 50% 38%, rgba(44, 34, 28, 0.96), rgba(12, 11, 10, 0.99));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px; text-align: center; cursor: pointer;
+    transition: opacity 0.45s ease;
+  }
+  #startOverlay.hidden { opacity: 0; pointer-events: none; }
+  .badge-top {
+    font-size: 12px; letter-spacing: 3px; color: #e59a54;
+    border: 1px solid rgba(229, 154, 84, 0.4);
+    padding: 6px 14px; border-radius: 999px; margin-bottom: 24px;
+    background: rgba(229, 154, 84, 0.08);
+  }
+  .overlay-title {
+    font-size: clamp(22px, 4.4vw, 34px); font-weight: 700; line-height: 1.45;
+    max-width: 440px; color: #f6ede0; margin-bottom: 14px;
+  }
+  .overlay-sub {
+    font-size: 14px; color: #9c9184; margin-bottom: 36px; line-height: 1.6;
+  }
+  .play-btn {
+    width: 78px; height: 78px; border-radius: 50%;
+    background: linear-gradient(135deg, #e59a54, #c2414e);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 30px rgba(229, 154, 84, 0.35);
+    transition: transform 0.2s ease;
+  }
+  #startOverlay:hover .play-btn { transform: scale(1.06); }
+  .play-tri {
+    width: 0; height: 0; margin-left: 6px;
+    border-top: 14px solid transparent; border-bottom: 14px solid transparent;
+    border-left: 22px solid #14110f;
+  }
+  #controls {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 15; width: min(92vw, 440px);
+    background: rgba(18, 16, 14, 0.86);
+    border: 1px solid rgba(229, 154, 84, 0.28);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 16px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px;
+    transition: opacity 0.25s ease;
+  }
+  #controls.hidden-export { display: none !important; }
+  .ctrl-btn {
+    background: rgba(229, 154, 84, 0.14); border: 1px solid rgba(229, 154, 84, 0.3);
+    color: #f5c07a; border-radius: 8px; padding: 6px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+  }
+  .ctrl-btn:hover { background: rgba(229, 154, 84, 0.28); }
+  #scrubber {
+    flex: 1; accent-color: #e59a54; cursor: pointer; height: 4px;
+  }
+  #timeText {
+    font-size: 12px; font-variant-numeric: tabular-nums;
+    color: #cbbba2; flex-shrink: 0; min-width: 78px; text-align: right;
+  }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+</div>
+
+<div id="startOverlay">
+  <div class="badge-top">SKIN-A // 深夜拟物与胶片日记 · 9:16</div>
+  <div class="overlay-title">那个聊天框永远置顶的人，<br>后来为什么不置顶了？</div>
+  <div class="overlay-sub">90秒快节奏情感微纪录 · 点击开启有声播放</div>
+  <div class="play-btn"><div class="play-tri"></div></div>
+</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="playPauseBtn">播放</button>
+  <input id="scrubber" type="range" min="0" max="90" step="0.05" value="0" />
+  <span id="timeText">00:00 / 01:30</span>
+  <button class="ctrl-btn" id="muteBtn">声音</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 1080;
+  const H = 1920;
+  const DURATION = 90.0;
+  const FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+
+  // Skin-A Palette
+  const C = {
+    bgDark: '#11100F',
+    bgWarm: '#1A1715',
+    bgCard: '#25201D',
+    amber: '#E59A54',
+    amberBright: '#F5C07A',
+    amberPale: '#FCE3B8',
+    wine: '#8C2D38',
+    wineBright: '#C2414E',
+    wxGreen: '#95EC69',
+    wxGreenDark: '#162411',
+    ivory: '#EFE6D5',
+    paperMuted: '#CBBBA2',
+    graySlate: '#6E6862',
+    grayDark: '#36322E'
+  };
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('startOverlay');
+  const controls = document.getElementById('controls');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const scrubber = document.getElementById('scrubber');
+  const timeText = document.getElementById('timeText');
+  const muteBtn = document.getElementById('muteBtn');
+
+  // Deterministic PRNG (Mulberry32)
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Easing & math helpers
+  const clamp = (v, min = 0, max = 1) => v < min ? min : (v > max ? max : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    t = clamp(t);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+
+  // Pre-bake 256x256 film grain & paper fiber texture
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+  const gctx = grainCanvas.getContext('2d');
+  const gImg = gctx.createImageData(256, 256);
+  const gRng = createRNG(20261214);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const n = (gRng() - 0.5) * 46;
+    const warm = gRng() > 0.65 ? 8 : 0;
+    gImg.data[i] = clamp(128 + n + warm, 0, 255);
+    gImg.data[i + 1] = clamp(124 + n + warm * 0.5, 0, 255);
+    gImg.data[i + 2] = clamp(118 + n, 0, 255);
+    gImg.data[i + 3] = 24;
+  }
+  gctx.putImageData(gImg, 0, 0);
+  // Subtle fiber lines
+  gctx.strokeStyle = 'rgba(239, 230, 213, 0.035)';
+  gctx.lineWidth = 1;
+  for (let i = 0; i < 42; i++) {
+    gctx.beginPath();
+    const x = gRng() * 256, y = gRng() * 256;
+    gctx.moveTo(x, y);
+    gctx.lineTo(x + (gRng() - 0.5) * 44, y + (gRng() - 0.5) * 20);
+    gctx.stroke();
+  }
+  const grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+
+  // Pre-bake dust particle parameters
+  const dustParticles = [];
+  const dRng = createRNG(88421);
+  for (let i = 0; i < 48; i++) {
+    dustParticles.push({
+      x: dRng() * W,
+      y: dRng() * H,
+      r: 1.5 + dRng() * 3.8,
+      vx: (dRng() - 0.5) * 16,
+      vy: -8 - dRng() * 22,
+      phase: dRng() * Math.PI * 2,
+      alpha: 0.15 + dRng() * 0.45
+    });
+  }
+
+  // Timeline & 12 Shots Metadata
+  const SHOTS = [
+    {
+      id: 1, start: 0.0, end: 7.5, comp: '微交互特写', trans: 'zoom', label: '01 // 停顿三秒',
+      lines: [
+        { s: 0.0, e: 2.1, text: '长按置顶头像，指尖悬停三秒。' },
+        { s: 2.1, e: 4.1, text: '点下取消那刻，屏幕瞬间安静。' },
+        { s: 4.1, e: 6.1, text: '曾经排第一的框，直接沉入海底。' },
+        { s: 6.1, e: 7.5, text: '心里竟没痛，只剩轻叹。' }
+      ]
+    },
+    {
+      id: 2, start: 7.5, end: 15.0, comp: '倾斜手账卡片', trans: 'wipe', label: '02 // 怕错过你',
+      lines: [
+        { s: 7.5, e: 10.0, text: '你还记得当初，为什么置顶他吗？' },
+        { s: 10.0, e: 12.5, text: '因为怕错过消息，才钉在最顶部。' },
+        { s: 12.5, e: 15.0, text: '那时的每声提示，都是心里的烟花。' }
+      ]
+    },
+    {
+      id: 3, start: 15.0, end: 22.5, comp: '上下分屏对比', trans: 'push', label: '03 // 单向展柜',
+      lines: [
+        { s: 15.0, e: 17.5, text: '从前的置顶，是秒回的双向奔赴。' },
+        { s: 17.5, e: 20.0, text: '后来置顶没变，对话框像单向展柜。' },
+        { s: 20.0, e: 22.5, text: '你发去长段分享，只换来隔夜敷衍。' }
+      ]
+    },
+    {
+      id: 4, start: 22.5, end: 29.5, comp: '体积感实体插画', trans: 'flash', label: '04 // 灯光越亮',
+      lines: [
+        { s: 22.5, e: 24.8, text: '其实置顶这个动作，本身没有错。' },
+        { s: 24.8, e: 27.2, text: '它只是把在意的人，放到聚光灯下。' },
+        { s: 27.2, e: 29.5, text: '可灯光越亮，缺席时就越显冷清。' }
+      ]
+    },
+    {
+      id: 5, start: 29.5, end: 37.5, comp: '反色海报大字', trans: 'wipe', label: '05 // 期待内耗',
+      lines: [
+        { s: 29.5, e: 31.5, text: '每次解锁，第一眼都是他。' },
+        { s: 31.5, e: 33.5, text: '没有红点，像被无声拒绝。' },
+        { s: 33.5, e: 35.5, text: '一天看几十遍，越等越冷。' },
+        { s: 35.5, e: 37.5, text: '期待就这样变成了内耗。' }
+      ]
+    },
+    {
+      id: 6, start: 37.5, end: 45.0, comp: '微交互特写', trans: 'zoom', label: '06 // 打完又删',
+      lines: [
+        { s: 37.5, e: 40.0, text: '真正让你死心的，从不是某次大吵。' },
+        { s: 40.0, e: 42.5, text: '而是打了又删，删了又打的犹豫。' },
+        { s: 42.5, e: 45.0, text: '写满整屏分享欲，最后还是放弃。' }
+      ]
+    },
+    {
+      id: 7, start: 45.0, end: 52.5, comp: '斜切分屏', trans: 'push', label: '07 // 公开罚站',
+      lines: [
+        { s: 45.0, e: 47.5, text: '你看他发了动态，却迟迟不回你。' },
+        { s: 47.5, e: 50.0, text: '置顶曾是偏爱，如今像公开罚站。' },
+        { s: 50.0, e: 52.5, text: '等所有热情退潮，体面比喜欢重要。' }
+      ]
+    },
+    {
+      id: 8, start: 52.5, end: 60.0, comp: '体积感实体插画', trans: 'wipe', label: '08 // 启动止损',
+      lines: [
+        { s: 52.5, e: 55.0, text: '心理学早说过，人本能避开痛苦源。' },
+        { s: 55.0, e: 57.5, text: '当期待总被辜负，大脑会启动止损。' },
+        { s: 57.5, e: 60.0, text: '取消置顶，不是狠心，是保护自己。' }
+      ]
+    },
+    {
+      id: 9, start: 60.0, end: 67.5, comp: '倾斜手账卡片', trans: 'flash', label: '09 // 情绪结清',
+      lines: [
+        { s: 60.0, e: 62.5, text: '不是突然不爱了，只是攒够了失望。' },
+        { s: 62.5, e: 65.0, text: '把他放回普通列表，天其实没有塌。' },
+        { s: 65.0, e: 67.5, text: '没有他的消息，日子也照样往前走。' }
+      ]
+    },
+    {
+      id: 10, start: 67.5, end: 75.5, comp: '反色海报大字', trans: 'zoom', label: '10 // 自我归位',
+      lines: [
+        { s: 67.5, e: 69.5, text: '好的关系，不用置顶证明。' },
+        { s: 69.5, e: 71.5, text: '错的人，不配永远占着首屏。' },
+        { s: 71.5, e: 73.5, text: '取消那天，你放下了执念。' },
+        { s: 73.5, e: 75.5, text: '终于把目光，还给了自己。' }
+      ]
+    },
+    {
+      id: 11, start: 75.5, end: 82.0, comp: '微交互特写', trans: 'push', label: '11 // 平静划过',
+      lines: [
+        { s: 75.5, e: 77.7, text: '后来再刷到他，手指能平静划过。' },
+        { s: 77.7, e: 79.9, text: '不再等谁晚安，也不猜谁的心思。' },
+        { s: 79.9, e: 82.0, text: '那三秒停顿，是告别也是重生。' }
+      ]
+    },
+    {
+      id: 12, start: 82.0, end: 90.0, comp: '体积感实体插画', trans: 'none', label: '12 // 晚安自己',
+      lines: [
+        { s: 82.0, e: 84.2, text: '愿你下一次置顶，是因为值得。' },
+        { s: 84.2, e: 86.2, text: '而不是因为，害怕失去他。' },
+        { s: 86.2, e: 88.3, text: '今晚，先好好和自己说晚安。' }
+      ]
+    }
+  ];
+
+  // =========================================================================
+  // Reusable Component Library (Zero shadowBlur, Pure Canvas 2D)
+  // =========================================================================
+
+  function roundRectPath(x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+
+  function drawGlow(x, y, r, innerColor, outerColor = 'rgba(0,0,0,0)') {
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(1, outerColor);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBaseBackground(tint = C.bgDark, glowX = W * 0.5, glowY = H * 0.38, glowColor = 'rgba(229,154,84,0.14)') {
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, W, H);
+    drawGlow(glowX, glowY, 680, glowColor, 'rgba(17,16,15,0)');
+  }
+
+  function drawDustMotes(t, color = C.amberPale, count = 28) {
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const p = dustParticles[i];
+      const px = ((p.x + p.vx * t + Math.sin(t * 0.9 + p.phase) * 18) % W + W) % W;
+      const py = ((p.y + p.vy * t) % H + H) % H;
+      const flicker = 0.5 + 0.5 * Math.sin(t * 2.1 + p.phase);
+      ctx.globalAlpha = p.alpha * flicker;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawPhoneFrame(x, y, w, h, screenColor = '#191919', timeStr = '01:42') {
+    ctx.save();
+    // Soft ambient shadow behind phone (no shadowBlur)
+    roundRectPath(x - 14, y + 18, w + 28, h + 20, 62);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fill();
+
+    // Titanium outer rim
+    const rimGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    rimGrad.addColorStop(0, '#4A433D');
+    rimGrad.addColorStop(0.5, '#2A2521');
+    rimGrad.addColorStop(1, '#3D3732');
+    roundRectPath(x, y, w, h, 56);
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+
+    // Inner dark bezel
+    roundRectPath(x + 8, y + 8, w - 16, h - 16, 48);
+    ctx.fillStyle = '#0D0C0B';
+    ctx.fill();
+
+    // Screen area
+    const sx = x + 18, sy = y + 18, sw = w - 36, sh = h - 36;
+    roundRectPath(sx, sy, sw, sh, 40);
+    ctx.fillStyle = screenColor;
+    ctx.fill();
+    ctx.clip();
+
+    // Status bar
+    ctx.fillStyle = 'rgba(239, 230, 213, 0.85)';
+    ctx.font = `600 22px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(timeStr, sx + 34, sy + 34);
+
+    // Dynamic island notch
+    roundRectPath(sx + sw / 2 - 76, sy + 18, 152, 32, 16);
+    ctx.fillStyle = '#070707';
+    ctx.fill();
+
+    // Signal + Battery
+    ctx.fillStyle = 'rgba(239, 230, 213, 0.72)';
+    for (let b = 0; b < 4; b++) {
+      ctx.fillRect(sx + sw - 110 + b * 8, sy + 38 - b * 3, 5, 6 + b * 3);
+    }
+    ctx.strokeStyle = 'rgba(239, 230, 213, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx + sw - 68, sy + 25, 34, 18);
+    ctx.fillRect(sx + sw - 65, sy + 28, 19, 12);
+
+    ctx.restore();
+    return { sx: x + 18, sy: y + 18, sw: w - 36, sh: h - 36 };
+  }
+
+  function drawAvatar(cx, cy, r, bg = '#8C2D38', initial = '林', isPinned = false) {
+    ctx.save();
+    roundRectPath(cx - r, cy - r, r * 2, r * 2, r * 0.28);
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    // Minimalist silhouette
+    ctx.fillStyle = 'rgba(252, 227, 184, 0.25)';
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.16, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.68, r * 0.56, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 ${Math.round(r * 0.82)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initial, cx, cy + 2);
+
+    if (isPinned) {
+      ctx.fillStyle = C.amber;
+      ctx.beginPath();
+      ctx.arc(cx + r * 0.85, cy - r * 0.85, 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawChatRow(x, y, w, h, opts) {
+    const {
+      name = '林屿', preview = '在忙吗？', time = '01:12',
+      pinned = false, bg = '#1F1E1C', avatarBg = '#5A3A31',
+      initial = '林', unread = 0, highlight = 0, alpha = 1
+    } = opts;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = pinned ? '#28231E' : bg;
+    ctx.fillRect(x, y, w, h);
+
+    if (highlight > 0) {
+      ctx.fillStyle = `rgba(229, 154, 84, ${0.14 * highlight})`;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    // Bottom divider
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(x + 128, y + h - 1, w - 128, 1);
+
+    // Avatar
+    drawAvatar(x + 68, y + h * 0.5, 40, avatarBg, initial, false);
+
+    if (unread > 0) {
+      ctx.fillStyle = C.wineBright;
+      ctx.beginPath();
+      ctx.arc(x + 104, y + h * 0.5 - 34, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 16px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(unread), x + 104, y + h * 0.5 - 33);
+    }
+
+    // Name
+    ctx.fillStyle = pinned ? C.amberPale : C.ivory;
+    ctx.font = `600 29px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, x + 132, y + h * 0.35);
+
+    // Pin tag
+    if (pinned) {
+      const nw = ctx.measureText(name).width;
+      roundRectPath(x + 144 + nw, y + h * 0.35 - 15, 62, 30, 8);
+      ctx.fillStyle = 'rgba(229, 154, 84, 0.22)';
+      ctx.fill();
+      ctx.fillStyle = C.amberBright;
+      ctx.font = `600 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('置顶', x + 144 + nw + 31, y + h * 0.35 + 1);
+    }
+
+    // Preview
+    ctx.fillStyle = C.graySlate;
+    ctx.font = `400 23px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(preview, x + 132, y + h * 0.68);
+
+    // Time
+    ctx.fillStyle = 'rgba(110, 104, 98, 0.9)';
+    ctx.font = `400 20px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(time, x + w - 28, y + h * 0.35);
+
+    ctx.restore();
+  }
+
+  function drawWeChatBubble(x, y, text, isSelf = true, scale = 1, alpha = 1, maxW = 460) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    ctx.font = `500 27px ${FONT}`;
+    const padX = 26, padY = 18;
+    const tw = Math.min(maxW, ctx.measureText(text).width);
+    const bw = tw + padX * 2;
+    const bh = 64;
+
+    const bx = isSelf ? -bw : 0;
+    const by = -bh * 0.5;
+
+    roundRectPath(bx, by, bw, bh, 14);
+    ctx.fillStyle = isSelf ? C.wxGreen : '#2B2825';
+    ctx.fill();
+
+    // Little tail
+    ctx.beginPath();
+    if (isSelf) {
+      ctx.moveTo(0, -10);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(0, 10);
+    } else {
+      ctx.moveTo(0, -10);
+      ctx.lineTo(-12, 0);
+      ctx.lineTo(0, 10);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = isSelf ? C.wxGreenDark : C.ivory;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + padX, 1);
+
+    ctx.restore();
+  }
+
+  function drawFingerCursor(x, y, press = 0, ripple = 0, countdownProg = 0) {
+    ctx.save();
+    // Ripple burst on tap
+    if (ripple > 0 && ripple < 1) {
+      ctx.strokeStyle = `rgba(245, 192, 122, ${(1 - ripple) * 0.85})`;
+      ctx.lineWidth = 4 * (1 - ripple) + 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 24 + ripple * 92, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 3-second countdown ring
+    if (countdownProg > 0 && countdownProg < 1) {
+      ctx.strokeStyle = 'rgba(229, 154, 84, 0.25)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(x, y, 52, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = C.amberBright;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(x, y, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * countdownProg);
+      ctx.stroke();
+    }
+
+    const r = lerp(34, 27, press);
+    drawGlow(x, y, 64, 'rgba(245, 192, 122, 0.25)', 'rgba(245, 192, 122, 0)');
+    ctx.fillStyle = `rgba(252, 227, 184, ${lerp(0.32, 0.62, press)})`;
+    ctx.strokeStyle = C.amberPale;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = C.amberBright;
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDiaryCard(cx, cy, w, h, angleDeg, title, sub, tapeColor = 'rgba(229, 154, 84, 0.45)') {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((angleDeg * Math.PI) / 180);
+
+    // Shadow
+    roundRectPath(-w / 2 + 12, -h / 2 + 18, w, h, 14);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fill();
+
+    // Ivory diary paper
+    roundRectPath(-w / 2, -h / 2, w, h, 14);
+    ctx.fillStyle = C.ivory;
+    ctx.fill();
+
+    // Ruled lines
+    ctx.strokeStyle = 'rgba(140, 45, 56, 0.14)';
+    ctx.lineWidth = 2;
+    for (let ly = -h / 2 + 78; ly < h / 2 - 24; ly += 42) {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 28, ly);
+      ctx.lineTo(w / 2 - 28, ly);
+      ctx.stroke();
+    }
+
+    // Top tape strip
+    ctx.save();
+    ctx.translate(0, -h / 2);
+    ctx.rotate(-0.04);
+    ctx.fillStyle = tapeColor;
+    ctx.fillRect(-76, -18, 152, 36);
+    ctx.restore();
+
+    // Text
+    ctx.fillStyle = '#2A221E';
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, -w / 2 + 38, -h / 2 + 54);
+
+    if (sub) {
+      ctx.fillStyle = '#6E5A4F';
+      ctx.font = `500 24px ${FONT}`;
+      ctx.fillText(sub, -w / 2 + 38, -h / 2 + 102);
+    }
+    ctx.restore();
+  }
+
+  function drawWaxSeal(cx, cy, r, line1, line2, stampProg) {
+    if (stampProg <= 0) return;
+    const s = stampProg < 1 ? lerp(1.55, 1.0, easeOutBack(stampProg)) : 1.0;
+    const alpha = clamp(stampProg * 2.5);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+
+    // Outer scalloped wax edge
+    ctx.fillStyle = C.wine;
+    ctx.beginPath();
+    const lobes = 18;
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const rr = r + Math.sin(a * lobes) * 5.5;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner rim
+    ctx.strokeStyle = C.amberBright;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#6E1E27';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = C.amberPale;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 28px ${FONT}`;
+    ctx.fillText(line1, 0, -16);
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillStyle = C.amberBright;
+    ctx.fillText(line2, 0, 20);
+    ctx.restore();
+  }
+
+  function drawVignetteAndFilm(t) {
+    // Soft radial vignette
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.48, W * 0.32, W * 0.5, H * 0.5, H * 0.65);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(8,7,6,0.68)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // Pre-baked film grain overlay
+    ctx.save();
+    const ox = Math.floor(t * 24) % 256;
+    const oy = Math.floor(t * 17) % 256;
+    ctx.translate(-ox, -oy);
+    ctx.fillStyle = grainPattern;
+    ctx.fillRect(ox, oy, W + 256, H + 256);
+    ctx.restore();
+  }
+
+  function drawHeaderBadge(shot, t) {
+    ctx.save();
+    roundRectPath(76, 86, 310, 48, 24);
+    ctx.fillStyle = 'rgba(20, 17, 15, 0.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(229, 154, 84, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Pulsing REC dot
+    const pulse = 0.55 + 0.45 * Math.sin(t * 4.2);
+    ctx.fillStyle = `rgba(194, 65, 78, ${pulse})`;
+    ctx.beginPath();
+    ctx.arc(106, 110, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `600 22px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(shot.label, 128, 111);
+
+    // Subtle right timecode
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(203, 187, 162, 0.72)';
+    ctx.font = `600 22px ${FONT}`;
+    ctx.fillText(`01:42 · ${shot.comp}`, W - 76, 111);
+    ctx.restore();
+  }
+
+  function drawBottomTagline(t, shot) {
+    // Find active line
+    let active = null;
+    for (const ln of shot.lines) {
+      if (t >= ln.s && t <= ln.e) { active = ln; break; }
+    }
+    if (!active) return;
+
+    const pIn = clamp((t - active.s) / 0.25);
+    const pOut = clamp((active.e - t) / 0.2);
+    const alpha = Math.min(pIn, pOut);
+    const yOffset = (1 - easeOutCubic(pIn)) * 16;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `700 42px ${FONT}`;
+    const textW = ctx.measureText(active.text).width;
+    const boxW = Math.min(940, textW + 76);
+    const boxH = 92;
+    const bx = (W - boxW) * 0.5;
+    const by = 1675 - boxH * 0.5 + yOffset;
+
+    roundRectPath(bx, by, boxW, boxH, 20);
+    ctx.fillStyle = 'rgba(13, 11, 10, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(229, 154, 84, 0.42)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = C.ivory;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(active.text, W * 0.5, by + boxH * 0.5 + 2);
+    ctx.restore();
+  }
+
+  function drawTransitionEffect(type, prog) {
+    if (prog <= 0 || prog >= 1 || type === 'none') return;
+    ctx.save();
+    if (type === 'wipe') {
+      const x = lerp(-W * 1.4, W * 1.2, easeInOutCubic(prog));
+      ctx.translate(x, 0);
+      ctx.transform(1, 0, -0.28, 1, 0, 0);
+      ctx.fillStyle = C.amber;
+      ctx.fillRect(0, 0, W * 0.36, H);
+      ctx.fillStyle = C.wine;
+      ctx.fillRect(-160, 0, 160, H);
+    } else if (type === 'flash') {
+      const a = Math.sin(prog * Math.PI) * 0.65;
+      ctx.fillStyle = `rgba(252, 227, 184, ${a})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (type === 'zoom') {
+      const a = Math.sin(prog * Math.PI) * 0.45;
+      ctx.fillStyle = `rgba(17, 16, 15, ${a})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (type === 'push') {
+      const y = lerp(H, -H * 0.15, easeInOutCubic(prog));
+      ctx.fillStyle = 'rgba(26, 23, 21, 0.85)';
+      ctx.fillRect(0, y, W, 160);
+      ctx.fillStyle = C.amber;
+      ctx.fillRect(0, y, W, 6);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 12 Concrete Visual Shots (Zero Generic Wireframes)
+  // =========================================================================
+
+  // Shot 01: 长按微信头像，指尖在“取消置顶”按钮上停顿三秒后点击，对话框沉入海底
+  function renderShot01(t, lt, d) {
+    drawBaseBackground(C.bgDark, W * 0.5, H * 0.45, 'rgba(229, 154, 84, 0.16)');
+    drawDustMotes(t, C.amberPale, 18);
+
+    const zoom = 1 + easeInOutCubic(invLerp(0.3, 4.2, lt)) * 0.08 - easeOutCubic(invLerp(4.4, 6.2, lt)) * 0.06;
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.46);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W * 0.5, -H * 0.46);
+
+    const p = drawPhoneFrame(150, 220, 780, 1340, '#181716', '01:42');
+
+    // WeChat Header inside screen
+    ctx.save();
+    roundRectPath(p.sx, p.sy, p.sw, p.sh, 40);
+    ctx.clip();
+
+    ctx.fillStyle = '#1E1D1B';
+    ctx.fillRect(p.sx, p.sy, p.sw, 136);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('微信 (12)', p.sx + p.sw * 0.5, p.sy + 96);
+
+    const rowH = 148;
+    const baseY = p.sy + 140;
+    const rows = [
+      { name: '工作通知群', preview: '[文件] 下周排期表_v3.pdf', time: '00:58', bg: '#4E5B52', init: '工' },
+      { name: '妈妈', preview: '早点睡，别总熬夜看手机', time: '昨天', bg: '#7D5A44', init: '妈' },
+      { name: '快递驿站', preview: '您的包裹已放入丰巢柜', time: '昨天', bg: '#49535E', init: '快' },
+      { name: '老友三人行', preview: '周六吃火锅去不去？', time: '周三', bg: '#5A4A60', init: '友' },
+      { name: '房东陈姐', preview: '水电费账单发你啦', time: '周一', bg: '#625747', init: '陈' }
+    ];
+
+    // Unpin animation after t=4.2s: Lin Yu slides from slot 0 down to slot 4!
+    const dropProg = easeInOutCubic(invLerp(4.25, 6.0, lt));
+    const linY = lerp(baseY, baseY + rowH * 3.8, dropProg);
+    const isPinned = lt < 4.22;
+
+    // Draw other rows sliding up smoothly
+    for (let i = 0; i < rows.length; i++) {
+      const slotBefore = i + 1;
+      const slotAfter = i < 3 ? i : i + 1;
+      const ry = lerp(baseY + slotBefore * rowH, baseY + slotAfter * rowH, dropProg);
+      drawChatRow(p.sx, ry, p.sw, rowH, {
+        name: rows[i].name,
+        preview: rows[i].preview,
+        time: rows[i].time,
+        avatarBg: rows[i].bg,
+        initial: rows[i].init,
+        pinned: false
+      });
+    }
+
+    // Draw Lin Yu row
+    drawChatRow(p.sx, linY, p.sw, rowH, {
+      name: '林屿',
+      preview: lt > 4.2 ? '嗯，先这样吧' : '嗯',
+      time: '前天 23:18',
+      avatarBg: C.wine,
+      initial: '林',
+      pinned: isPinned,
+      highlight: lt > 0.4 && lt < 4.25 ? 1 : 0,
+      alpha: lerp(1, 0.72, dropProg)
+    });
+
+    // Context menu popup (0.6s -> 4.22s)
+    const menuIn = easeOutBack(invLerp(0.55, 0.95, lt));
+    const menuOut = 1 - easeOutCubic(invLerp(4.18, 4.35, lt));
+    const menuScale = menuIn * menuOut;
+    if (menuScale > 0.02) {
+      ctx.save();
+      const mx = p.sx + 210, my = baseY + 132;
+      ctx.translate(mx + 185, my + 120);
+      ctx.scale(menuScale, menuScale);
+      ctx.translate(-(mx + 185), -(my + 120));
+
+      roundRectPath(mx - 8, my + 10, 386, 268, 22);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fill();
+
+      roundRectPath(mx, my, 370, 260, 20);
+      ctx.fillStyle = '#2E2A26';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(229,154,84,0.32)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const items = ['标为未读', '取消置顶', '删除该聊天'];
+      for (let k = 0; k < 3; k++) {
+        const iy = my + k * 86;
+        if (k === 1) {
+          // Hover highlight & micro tremble right before click
+          const tremble = lt > 1.2 && lt < 4.2 ? Math.sin(lt * 42) * 1.5 : 0;
+          roundRectPath(mx + 10, iy + 8, 350, 70, 12);
+          ctx.fillStyle = lt > 3.9 ? 'rgba(194, 65, 78, 0.45)' : 'rgba(229, 154, 84, 0.22)';
+          ctx.fill();
+          ctx.fillStyle = C.amberPale;
+          ctx.font = `700 30px ${FONT}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(items[k], mx + 36 + tremble, iy + 44);
+
+          // Countdown badge "3s -> 2s -> 1s"
+          const cd = Math.ceil(clamp(4.2 - lt, 0.01, 3.0));
+          if (lt >= 1.2 && lt < 4.2) {
+            ctx.fillStyle = C.amberBright;
+            ctx.font = `700 24px ${FONT}`;
+            ctx.textAlign = 'right';
+            ctx.fillText(`${cd}s`, mx + 332, iy + 44);
+          }
+        } else {
+          ctx.fillStyle = k === 2 ? '#C26C72' : C.paperMuted;
+          ctx.font = `500 28px ${FONT}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(items[k], mx + 36, iy + 44);
+        }
+        if (k < 2) {
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(mx + 24, iy + 85, 322, 1.5);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Finger pointer movement: presses avatar -> slides to "取消置顶" -> hovers 3s (1.2s..4.2s) -> clicks!
+    const slideToBtn = easeInOutCubic(invLerp(0.75, 1.25, lt));
+    const fx = lerp(p.sx + 92, p.sx + 440, slideToBtn);
+    const fy = lerp(baseY + 72, baseY + 264, slideToBtn);
+    const pressState = lt < 0.8 ? 0.9 : (lt > 4.15 && lt < 4.4 ? 1.0 : 0.25);
+    const countdown = invLerp(1.2, 4.2, lt);
+    const ripple = invLerp(4.2, 4.95, lt);
+    if (lt < 5.3) {
+      drawFingerCursor(fx, fy, pressState, ripple, lt >= 1.2 && lt < 4.2 ? countdown : 0);
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Shot 02: 倾斜手账卡片 — 最初为何置顶，提示音像烟花
+  function renderShot02(t, lt, d) {
+    drawBaseBackground('#161311', W * 0.55, H * 0.35, 'rgba(229, 154, 84, 0.2)');
+    drawDustMotes(t, C.amberBright, 26);
+
+    const card1In = easeOutBack(invLerp(0.1, 0.9, lt));
+    const card2In = easeOutBack(invLerp(0.7, 1.6, lt));
+
+    // Card 1: Diary memory
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.36);
+    ctx.scale(card1In, card1In);
+    ctx.translate(-W * 0.5, -H * 0.36);
+    drawDiaryCard(W * 0.48, H * 0.35, 760, 410, -4.5, '2023.10.14 · 初次置顶', '怕错过你的每一条消息', 'rgba(149, 236, 105, 0.45)');
+
+    // Green WeChat notification inside Card 1
+    ctx.save();
+    ctx.translate(W * 0.48, H * 0.35);
+    ctx.rotate(-4.5 * Math.PI / 180);
+    roundRectPath(-310, -25, 620, 146, 22);
+    ctx.fillStyle = '#201D1A';
+    ctx.fill();
+    drawAvatar(-235, 48, 42, C.wine, '林', true);
+    ctx.fillStyle = C.wxGreen;
+    ctx.font = `700 28px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('林屿 · 刚发来消息', -172, 26);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `500 26px ${FONT}`;
+    ctx.fillText('“到家了吗？刚看到超好看的月亮”', -172, 72);
+    ctx.restore();
+    ctx.restore();
+
+    // Card 2: Pin & Fireworks
+    ctx.save();
+    ctx.translate(W * 0.52, H * 0.65);
+    ctx.scale(card2In, card2In);
+    ctx.translate(-W * 0.52, -H * 0.65);
+    drawDiaryCard(W * 0.52, H * 0.64, 730, 380, 3.8, 'PINNED // 特别关心', '每声提示音，都是心里的烟花', 'rgba(229, 154, 84, 0.5)');
+
+    // Golden thumbtack + Sparkle fireworks
+    ctx.save();
+    ctx.translate(W * 0.52, H * 0.64);
+    ctx.rotate(3.8 * Math.PI / 180);
+
+    // Firework burst particles
+    const fwProg = (lt * 0.55) % 1;
+    const fwOriginX = 210, fwOriginY = 48;
+    drawGlow(fwOriginX, fwOriginY, 130, 'rgba(245, 192, 122, 0.28)', 'rgba(245,192,122,0)');
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + 0.2;
+      const dist = 24 + easeOutCubic(fwProg) * 95;
+      const fx = fwOriginX + Math.cos(ang) * dist;
+      const fy = fwOriginY + Math.sin(ang) * dist;
+      ctx.fillStyle = i % 2 === 0 ? C.amberBright : C.wxGreen;
+      ctx.globalAlpha = 1 - fwProg;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Big golden pin icon
+    ctx.fillStyle = C.wine;
+    ctx.beginPath();
+    ctx.arc(-215, 52, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TOP', -215, 53);
+
+    ctx.fillStyle = '#332A24';
+    ctx.font = `600 28px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('叮咚 —', -144, 34);
+    ctx.fillStyle = '#7A6354';
+    ctx.font = `500 24px ${FONT}`;
+    ctx.fillText('嘴角瞬间弯起的 0.5 秒', -144, 78);
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Shot 03: 上下分屏对比 — 曾经秒回双向 vs 后来单向展柜
+  function renderShot03(t, lt, d) {
+    // Top Half: Warm Two-Way
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H * 0.5);
+    ctx.clip();
+    drawBaseBackground('#1D1712', W * 0.5, H * 0.28, 'rgba(149, 236, 105, 0.14)');
+
+    ctx.fillStyle = C.amberBright;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('曾经 · 秒回的双向奔赴', 92, 230);
+    ctx.fillStyle = C.wxGreen;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('响应延迟 00:01', W - 92, 230);
+
+    const b1 = easeOutBack(invLerp(0.2, 0.7, lt));
+    const b2 = easeOutBack(invLerp(0.9, 1.4, lt));
+    const b3 = easeOutBack(invLerp(1.6, 2.1, lt));
+    const b4 = easeOutBack(invLerp(2.3, 2.8, lt));
+
+    drawWeChatBubble(940, 350, '刚路过那家糖水铺！', true, b1, clamp(b1));
+    drawWeChatBubble(140, 460, '等我！十分钟后楼下见', false, b2, clamp(b2));
+    drawWeChatBubble(940, 570, '给你留了最后一碗芋圆', true, b3, clamp(b3));
+    drawWeChatBubble(140, 680, '哈哈哈你最好了！！', false, b4, clamp(b4));
+    ctx.restore();
+
+    // Bottom Half: Cold One-Way Showcase
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, H * 0.5, W, H * 0.5);
+    ctx.clip();
+    drawBaseBackground('#101011', W * 0.5, H * 0.74, 'rgba(110, 104, 98, 0.10)');
+
+    ctx.fillStyle = '#9E968D';
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('后来 · 单向展柜', 92, 1020);
+    ctx.fillStyle = C.wineBright;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('隔夜回复 14小时', W - 92, 1020);
+
+    const c1 = easeOutCubic(invLerp(2.6, 3.2, lt));
+    const c2 = easeOutCubic(invLerp(3.3, 3.9, lt));
+    const c3 = easeOutCubic(invLerp(4.1, 4.7, lt));
+    const c4 = easeOutBack(invLerp(5.1, 5.7, lt));
+
+    drawWeChatBubble(940, 1130, '今天加班看到晚霞，像橘子海', true, c1, clamp(c1));
+    drawWeChatBubble(940, 1230, '还拍了照片给你看，超级好看', true, c2, clamp(c2));
+    drawWeChatBubble(940, 1330, '你今天忙完早点休息呀', true, c3, clamp(c3));
+
+    // Timestamp divider
+    if (lt > 4.6) {
+      ctx.fillStyle = 'rgba(110, 104, 98, 0.75)';
+      ctx.font = `500 21px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('—— 次日 14:18 ——', W * 0.5, 1412);
+    }
+    drawWeChatBubble(140, 1485, '嗯', false, c4, clamp(c4));
+    ctx.restore();
+
+    // Brass Split Divider
+    ctx.fillStyle = C.amber;
+    ctx.fillRect(0, H * 0.5 - 3, W, 6);
+    roundRectPath(W * 0.5 - 70, H * 0.5 - 24, 140, 48, 24);
+    ctx.fillStyle = '#1E1A17';
+    ctx.fill();
+    ctx.strokeStyle = C.amber;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `700 22px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VS', W * 0.5, H * 0.5 + 1);
+  }
+
+  // Shot 04: 体积感实体插画 — 台灯聚光灯下的置顶底座与空位长影
+  function renderShot04(t, lt, d) {
+    drawBaseBackground('#0E0D0C', W * 0.5, H * 0.45, 'rgba(229, 154, 84, 0.12)');
+
+    // Desk surface
+    const deskY = 1230;
+    const deskGrad = ctx.createLinearGradient(0, deskY, 0, H);
+    deskGrad.addColorStop(0, '#241D18');
+    deskGrad.addColorStop(1, '#100E0C');
+    ctx.fillStyle = deskGrad;
+    ctx.fillRect(0, deskY, W, H - deskY);
+
+    // Lamp shade at top-center
+    const sway = Math.sin(t * 1.1) * 8;
+    const lampX = W * 0.5 + sway;
+    const lampY = 390;
+
+    // Volumetric spotlight cone
+    const beamAlpha = lerp(0.15, 0.34, easeOutCubic(invLerp(0, 1.5, lt)));
+    const coneGrad = ctx.createLinearGradient(lampX, lampY + 40, lampX, deskY + 120);
+    coneGrad.addColorStop(0, `rgba(252, 227, 184, ${beamAlpha})`);
+    coneGrad.addColorStop(0.6, `rgba(229, 154, 84, ${beamAlpha * 0.45})`);
+    coneGrad.addColorStop(1, 'rgba(229, 154, 84, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(lampX - 110, lampY + 40);
+    ctx.lineTo(lampX + 110, lampY + 40);
+    ctx.lineTo(lampX + 430, deskY + 120);
+    ctx.lineTo(lampX - 430, deskY + 120);
+    ctx.closePath();
+    ctx.fill();
+
+    drawDustMotes(t, C.amberPale, 32);
+
+    // Brass lamp fixture
+    ctx.strokeStyle = '#54463B';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, 0);
+    ctx.lineTo(lampX, lampY - 50);
+    ctx.stroke();
+
+    ctx.fillStyle = '#3B3027';
+    ctx.beginPath();
+    ctx.moveTo(lampX - 70, lampY - 50);
+    ctx.lineTo(lampX + 70, lampY - 50);
+    ctx.lineTo(lampX + 145, lampY + 45);
+    ctx.lineTo(lampX - 145, lampY + 45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing filament bulb
+    drawGlow(lampX, lampY + 48, 80, 'rgba(252, 227, 184, 0.75)', 'rgba(252, 227, 184, 0)');
+
+    // Light pool ellipse on desk
+    const poolGrad = ctx.createRadialGradient(W * 0.5, deskY + 35, 30, W * 0.5, deskY + 35, 420);
+    poolGrad.addColorStop(0, 'rgba(245, 192, 122, 0.35)');
+    poolGrad.addColorStop(1, 'rgba(245, 192, 122, 0)');
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, deskY + 35, 420, 95, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pedestal 1 (Left): Glowing "置顶" plaque
+    const ped1X = 370, pedY = deskY + 25;
+    roundRectPath(ped1X - 110, pedY - 220, 220, 220, 22);
+    ctx.fillStyle = '#2E2823';
+    ctx.fill();
+    ctx.strokeStyle = C.amber;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    drawAvatar(ped1X, pedY - 135, 44, C.wine, '你', false);
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `700 28px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('满格在意', ped1X, pedY - 46);
+
+    // Pedestal 2 (Right): Empty seat with long cold shadow when absent
+    const absProg = easeInOutCubic(invLerp(2.2, 5.2, lt));
+    const ped2X = 710;
+    // Long shadow stretching right
+    ctx.fillStyle = `rgba(6, 5, 5, ${0.4 + absProg * 0.45})`;
+    ctx.beginPath();
+    ctx.moveTo(ped2X - 80, pedY);
+    ctx.lineTo(ped2X + 110, pedY);
+    ctx.lineTo(ped2X + 340, pedY + 170);
+    ctx.lineTo(ped2X + 120, pedY + 170);
+    ctx.closePath();
+    ctx.fill();
+
+    roundRectPath(ped2X - 110, pedY - 220, 220, 220, 22);
+    ctx.fillStyle = '#191716';
+    ctx.fill();
+    ctx.setLineDash([10, 10]);
+    ctx.strokeStyle = `rgba(110, 104, 98, ${lerp(0.8, 0.3, absProg)})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = `rgba(110, 104, 98, ${lerp(0.9, 0.4, absProg)})`;
+    ctx.font = `600 28px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('缺 席', ped2X, pedY - 108);
+    ctx.font = `500 22px ${FONT}`;
+    ctx.fillText('灯光越亮 · 越冷清', ped2X, pedY - 58);
+  }
+
+  // Shot 05: 反色海报大字 — 每次解锁第一眼都是他，无红点变内耗
+  function renderShot05(t, lt, d) {
+    // High-contrast ivory paper & crimson ink poster
+    ctx.fillStyle = C.ivory;
+    ctx.fillRect(0, 0, W, H);
+
+    // Bold crimson top band
+    ctx.fillStyle = C.wine;
+    ctx.fillRect(0, 0, W, 560);
+
+    // Giant editorial typography
+    ctx.fillStyle = C.ivory;
+    ctx.font = `900 132px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('期待', 84, 340);
+    ctx.fillStyle = C.amberPale;
+    ctx.fillText('落空', 84, 490);
+
+    // Unlock counter card flipping up
+    const countVal = Math.floor(lerp(1, 38, easeOutCubic(invLerp(0.4, 5.2, lt))));
+    roundRectPath(610, 240, 386, 260, 24);
+    ctx.fillStyle = '#1A1715';
+    ctx.fill();
+    ctx.fillStyle = C.amberBright;
+    ctx.font = `900 118px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${countVal}次`, 803, 385);
+    ctx.fillStyle = C.paperMuted;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText('今日解锁屏幕次数', 803, 456);
+
+    // Middle silent notification mockup
+    const shake = lt > 2.2 && lt < 3.4 ? Math.sin(lt * 34) * 5 : 0;
+    roundRectPath(96 + shake, 650, 888, 220, 28);
+    ctx.fillStyle = '#1F1C1A';
+    ctx.fill();
+    drawAvatar(200 + shake, 760, 52, '#4A433D', '林', false);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 36px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('林屿', 284 + shake, 732);
+    ctx.fillStyle = C.graySlate;
+    ctx.font = `500 28px ${FONT}`;
+    ctx.fillText('暂无新消息 · 上次已读 昨天', 284 + shake, 788);
+
+    // Zero unread badge crossed out
+    ctx.fillStyle = '#38332F';
+    ctx.beginPath();
+    ctx.arc(890 + shake, 760, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.graySlate;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('0', 890 + shake, 770);
+
+    // Giant dark poster bottom block
+    ctx.fillStyle = '#141210';
+    ctx.fillRect(84, 950, W - 168, 520);
+    ctx.fillStyle = C.wineBright;
+    ctx.fillRect(84, 950, 22, 520);
+
+    const p1 = easeOutCubic(invLerp(1.6, 2.3, lt));
+    const p2 = easeOutCubic(invLerp(4.2, 5.0, lt));
+
+    ctx.save();
+    ctx.globalAlpha = p1;
+    ctx.fillStyle = C.ivory;
+    ctx.font = `800 64px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('没有红点 =', 150, 1085);
+    ctx.fillStyle = C.amberBright;
+    ctx.fillText('被无声拒绝一次', 150, 1178);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = p2;
+    ctx.fillStyle = C.wineBright;
+    ctx.font = `900 92px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('期待 → 内耗', 150, 1365);
+    ctx.restore();
+  }
+
+  // Shot 06: 微交互特写 — 输入框打出长段文字又逐字删掉
+  function renderShot06(t, lt, d) {
+    drawBaseBackground('#131110', W * 0.5, H * 0.48, 'rgba(229, 154, 84, 0.14)');
+    drawDustMotes(t, C.amberPale, 16);
+
+    const p = drawPhoneFrame(130, 240, 820, 1280, '#161514', '01:48');
+
+    ctx.save();
+    roundRectPath(p.sx, p.sy, p.sw, p.sh, 40);
+    ctx.clip();
+
+    // Chat header
+    ctx.fillStyle = '#1E1D1B';
+    ctx.fillRect(p.sx, p.sy, p.sw, 130);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('林屿', p.sx + p.sw * 0.5, p.sy + 92);
+
+    // Old unanswered bubble above
+    drawWeChatBubble(p.sx + p.sw - 34, p.sy + 260, '你最近是不是特别忙呀', true, 1, 0.45);
+    ctx.fillStyle = 'rgba(110, 104, 98, 0.7)';
+    ctx.font = `400 22px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('两天前', p.sx + p.sw * 0.5, p.sy + 350);
+
+    // Typing & Backspacing logic!
+    const fullStr = '今天突然降温了，记得多穿件外套，我刚刚路过…';
+    let charCount = 0;
+    if (lt < 3.4) {
+      charCount = Math.floor(lerp(0, fullStr.length, clamp(lt / 3.0)));
+    } else if (lt < 4.3) {
+      charCount = fullStr.length; // Pause hesitating
+    } else {
+      charCount = Math.max(0, Math.floor(lerp(fullStr.length, 0, clamp((lt - 4.3) / 2.4))));
+    }
+    const visibleText = fullStr.slice(0, charCount);
+    const isDeleting = lt >= 4.3 && charCount > 0;
+
+    // Input bar area
+    const inputY = p.sy + 520;
+    roundRectPath(p.sx + 28, inputY, p.sw - 56, 220, 22);
+    ctx.fillStyle = '#25221F';
+    ctx.fill();
+    ctx.strokeStyle = isDeleting ? 'rgba(194, 65, 78, 0.65)' : 'rgba(229, 154, 84, 0.5)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Text wrapping inside input box
+    ctx.fillStyle = C.ivory;
+    ctx.font = `500 32px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const line1 = visibleText.slice(0, 17);
+    const line2 = visibleText.slice(17);
+    ctx.fillText(line1, p.sx + 56, inputY + 34);
+    ctx.fillText(line2, p.sx + 56, inputY + 86);
+
+    // Blinking cursor
+    const blink = Math.sin(t * 9) > 0;
+    if (blink) {
+      const curLine = line2.length > 0 ? line2 : line1;
+      const curY = line2.length > 0 ? inputY + 86 : inputY + 34;
+      const cx = p.sx + 56 + ctx.measureText(curLine).width + 4;
+      ctx.fillStyle = C.amberBright;
+      ctx.fillRect(cx, curY, 4, 38);
+    }
+
+    // Send button (fades to disabled as text empties)
+    const canSend = charCount > 0;
+    roundRectPath(p.sx + p.sw - 170, inputY + 150, 120, 48, 12);
+    ctx.fillStyle = canSend ? C.wxGreen : '#36322E';
+    ctx.fill();
+    ctx.fillStyle = canSend ? C.wxGreenDark : C.graySlate;
+    ctx.font = `700 24px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('发送', p.sx + p.sw - 110, inputY + 175);
+
+    // Virtual keyboard grid below
+    const kbY = inputY + 250;
+    ctx.fillStyle = '#1B1917';
+    ctx.fillRect(p.sx, kbY, p.sw, p.sh - (kbY - p.sy));
+    const rows = [10, 9, 8];
+    for (let r = 0; r < 3; r++) {
+      const cols = rows[r];
+      const kw = 62, kh = 78, gap = 10;
+      const startX = p.sx + (p.sw - (cols * kw + (cols - 1) * gap)) * 0.5;
+      for (let c = 0; c < cols; c++) {
+        const kx = startX + c * (kw + gap);
+        const ky = kbY + 24 + r * 96;
+        const isBackspace = r === 2 && c === cols - 1;
+        const activePulse = isBackspace && isDeleting && Math.sin(t * 28) > 0;
+        const typingPulse = !isBackspace && lt < 3.0 && ((Math.floor(lt * 9) + c + r * 3) % 11 === 0);
+
+        roundRectPath(kx, ky, isBackspace ? 88 : kw, kh, 10);
+        ctx.fillStyle = activePulse ? C.wineBright : (typingPulse ? C.amber : (isBackspace ? '#3E3230' : '#2D2A27'));
+        ctx.fill();
+        if (isBackspace) {
+          ctx.fillStyle = C.ivory;
+          ctx.font = `700 24px ${FONT}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('⌫', kx + 44, ky + 40);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Shot 07: 斜切分屏 — 朋友圈活跃 vs 私聊公开罚站
+  function renderShot07(t, lt, d) {
+    // Base dark
+    ctx.fillStyle = '#121110';
+    ctx.fillRect(0, 0, W, H);
+
+    // Upper-left diagonal region (His lively Moments)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W, 0);
+    ctx.lineTo(W, H * 0.42);
+    ctx.lineTo(0, H * 0.58);
+    ctx.closePath();
+    ctx.clip();
+
+    drawBaseBackground('#1A1D20', W * 0.35, H * 0.25, 'rgba(149, 236, 105, 0.12)');
+    roundRectPath(76, 230, 820, 470, 24);
+    ctx.fillStyle = '#232629';
+    ctx.fill();
+    drawAvatar(152, 315, 44, '#3B4A54', '林', false);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('林屿', 218, 298);
+    ctx.fillStyle = C.wxGreen;
+    ctx.font = `600 22px ${FONT}`;
+    ctx.fillText('刚刚 · 发了新动态', 218, 338);
+
+    ctx.fillStyle = '#D8D4CE';
+    ctx.font = `500 30px ${FONT}`;
+    ctx.fillText('今晚朋友局氛围太好了，干杯 🍻', 112, 415);
+
+    // Photo thumbnail mockup inside Moments
+    roundRectPath(112, 455, 360, 170, 14);
+    ctx.fillStyle = '#33393F';
+    ctx.fill();
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `600 26px ${FONT}`;
+    ctx.fillText('🥂 欢聚瞬间', 196, 548);
+
+    const likes = Math.floor(lerp(6, 19, clamp(lt / 4.5)));
+    ctx.fillStyle = C.amberBright;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText(`♡ ${likes} 人点赞 · 8 条热评`, 504, 548);
+    ctx.restore();
+
+    // Lower-right diagonal region (Your silent private chat)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.58);
+    ctx.lineTo(W, H * 0.42);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+
+    drawBaseBackground('#191112', W * 0.65, H * 0.72, 'rgba(194, 65, 78, 0.18)');
+    roundRectPath(180, 990, 820, 440, 24);
+    ctx.fillStyle = '#241819';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(194, 65, 78, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    drawWeChatBubble(940, 1110, '你今天下班了吗？一起吃个饭？', true, 1, 0.9);
+    ctx.fillStyle = C.graySlate;
+    ctx.font = `500 24px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('发出于 昨天 21:03 · 未回复', 940, 1185);
+
+    // Crimson stamp "公开罚站"
+    const stampP = easeOutBack(invLerp(1.8, 2.5, lt));
+    if (stampP > 0.01) {
+      ctx.save();
+      ctx.translate(450, 1310);
+      ctx.rotate(-0.12);
+      ctx.scale(stampP, stampP);
+      roundRectPath(-160, -52, 320, 104, 14);
+      ctx.strokeStyle = C.wineBright;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(194, 65, 78, 0.16)';
+      ctx.fill();
+      ctx.fillStyle = C.wineBright;
+      ctx.font = `900 48px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('公开罚站', 0, 2);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Diagonal golden seam line
+    ctx.strokeStyle = C.amber;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.58);
+    ctx.lineTo(W, H * 0.42);
+    ctx.stroke();
+  }
+
+  // Shot 08: 体积感实体插画 — 黄铜天平与剪断止损线
+  function renderShot08(t, lt, d) {
+    drawBaseBackground('#131110', W * 0.5, H * 0.45, 'rgba(229, 154, 84, 0.15)');
+    drawDustMotes(t, C.amberPale, 22);
+
+    // Cut thread happens at lt = 4.2s
+    const cutProg = easeOutCubic(invLerp(4.2, 5.6, lt));
+    const tiltAngle = lerp(-0.34, 0.0, cutProg); // Heavily tilted left -> balanced!
+
+    const pivotX = W * 0.5, pivotY = 670;
+
+    // Brass stand base & pillar
+    roundRectPath(pivotX - 180, 1310, 360, 44, 16);
+    ctx.fillStyle = '#4A3B2C';
+    ctx.fill();
+    ctx.fillStyle = '#6B5540';
+    ctx.fillRect(pivotX - 16, pivotY, 32, 640);
+
+    // Fulcrum ring
+    ctx.fillStyle = C.amber;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tilting beam
+    const armLen = 300;
+    const lx = pivotX - Math.cos(tiltAngle) * armLen;
+    const ly = pivotY - Math.sin(tiltAngle) * armLen;
+    const rx = pivotX + Math.cos(tiltAngle) * armLen;
+    const ry = pivotY + Math.sin(tiltAngle) * armLen;
+
+    ctx.strokeStyle = C.amberBright;
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(rx, ry);
+    ctx.stroke();
+
+    // Left Pan (Heavy Expectation / Heart)
+    const panDrop = 260;
+    ctx.strokeStyle = 'rgba(229,154,84,0.65)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly); ctx.lineTo(lx - 85, ly + panDrop);
+    ctx.moveTo(lx, ly); ctx.lineTo(lx + 85, ly + panDrop);
+    ctx.stroke();
+
+    ctx.fillStyle = '#382D24';
+    ctx.beginPath();
+    ctx.arc(lx, ly + panDrop, 110, 0, Math.PI);
+    ctx.fill();
+
+    // Heavy glowing wine-red weight on left pan (fades/lifts when stop-loss cuts it)
+    const weightDrop = cutProg * 280;
+    ctx.save();
+    ctx.globalAlpha = 1 - cutProg * 0.85;
+    roundRectPath(lx - 82, ly + panDrop - 125 + weightDrop, 164, 115, 24);
+    ctx.fillStyle = C.wine;
+    ctx.fill();
+    ctx.strokeStyle = C.amberBright;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('过度期待', lx, ly + panDrop - 58 + weightDrop);
+    ctx.restore();
+
+    // Right Pan (Dry tiny replies)
+    ctx.strokeStyle = 'rgba(229,154,84,0.65)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry); ctx.lineTo(rx - 85, ry + panDrop);
+    ctx.moveTo(rx, ry); ctx.lineTo(rx + 85, ry + panDrop);
+    ctx.stroke();
+
+    ctx.fillStyle = '#382D24';
+    ctx.beginPath();
+    ctx.arc(rx, ry + panDrop, 110, 0, Math.PI);
+    ctx.fill();
+
+    // Three tiny cold gray bubbles
+    const labels = ['嗯', '在忙', '睡了'];
+    for (let i = 0; i < 3; i++) {
+      const bx = rx - 60 + i * 60;
+      const by = ry + panDrop - 38 - (i % 2) * 32;
+      roundRectPath(bx - 34, by - 22, 68, 42, 12);
+      ctx.fillStyle = '#36322E';
+      ctx.fill();
+      ctx.fillStyle = C.paperMuted;
+      ctx.font = `600 20px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(labels[i], bx, by + 6);
+    }
+
+    // Stop-loss badge appearing at lt > 3.6
+    const slAlpha = easeOutBack(invLerp(3.6, 4.4, lt));
+    if (slAlpha > 0.01) {
+      ctx.save();
+      ctx.translate(W * 0.5, 420);
+      ctx.scale(slAlpha, slAlpha);
+      roundRectPath(-190, -52, 380, 104, 52);
+      ctx.fillStyle = 'rgba(229, 154, 84, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = C.amberBright;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = C.amberPale;
+      ctx.font = `700 38px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('大脑启动 · 止损', 0, 2);
+      ctx.restore();
+    }
+  }
+
+  // Shot 09: 倾斜手账卡片 — 情绪账单撕开，露出普通列表的日常
+  function renderShot09(t, lt, d) {
+    drawBaseBackground('#181412', W * 0.5, H * 0.45, 'rgba(229, 154, 84, 0.16)');
+    drawDustMotes(t, C.amberPale, 20);
+
+    // Underneath: Calm Ordinary Chat List Card (revealed as receipt tears)
+    drawDiaryCard(W * 0.5, H * 0.54, 780, 740, 2.0, '普通聊天列表 · 日常如常', '天没有塌，生活照样往前走', 'rgba(149, 236, 105, 0.4)');
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.54);
+    ctx.rotate(2.0 * Math.PI / 180);
+    const items = [
+      { n: '快递小哥', m: '您的包裹已送达家门口', t: '18:20', c: '#4E6B5C' },
+      { n: '周五约饭小分队', m: '选好那家铜锅涮肉啦！', t: '17:45', c: '#7D5A44' },
+      { n: '林屿', m: '嗯', t: '周二', c: '#423E3B' }
+    ];
+    for (let i = 0; i < 3; i++) {
+      drawChatRow(-340, -140 + i * 145, 680, 132, {
+        name: items[i].n, preview: items[i].m, time: items[i].t,
+        avatarBg: items[i].c, initial: items[i].n[0], pinned: false,
+        bg: i === 2 ? '#23201E' : '#2C2622', alpha: i === 2 ? 0.65 : 1
+      });
+    }
+    ctx.restore();
+
+    // Top layer: Torn Thermal Receipt ("失望账单") tearing away at lt = 2.6s!
+    const tearProg = easeInOutCubic(invLerp(2.4, 4.8, lt));
+    const slideX = tearProg * 680;
+    const slideY = tearProg * 280;
+    const rot = -0.09 - tearProg * 0.32;
+    const alpha = 1 - clamp((tearProg - 0.55) / 0.45);
+
+    if (alpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(W * 0.48 + slideX, H * 0.44 + slideY);
+      ctx.rotate(rot);
+
+      // Receipt paper
+      ctx.fillStyle = '#F3ECE0';
+      ctx.fillRect(-280, -340, 560, 620);
+
+      // Serrated bottom edge
+      ctx.beginPath();
+      for (let sx = -280; sx < 280; sx += 28) {
+        ctx.moveTo(sx, 280);
+        ctx.lineTo(sx + 14, 302);
+        ctx.lineTo(sx + 28, 280);
+      }
+      ctx.fill();
+
+      ctx.fillStyle = '#25201D';
+      ctx.font = `800 38px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('情绪结算单 // RECEIPT', 0, -255);
+
+      ctx.strokeStyle = '#9C8D7E';
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(-220, -210); ctx.lineTo(220, -210); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const lines = [
+        ['主动分享欲', '× 148'],
+        ['熬夜等回复', '× 37'],
+        ['失望攒积值', '100%']
+      ];
+      ctx.font = `600 28px ${FONT}`;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#4A3F37';
+        ctx.fillText(lines[i][0], -210, -135 + i * 76);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = i === 2 ? C.wine : '#25201D';
+        ctx.fillText(lines[i][1], 210, -135 + i * 76);
+      }
+
+      // Red "已结清" stamp
+      roundRectPath(-115, 115, 230, 74, 12);
+      ctx.strokeStyle = C.wineBright;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.fillStyle = C.wineBright;
+      ctx.font = `900 36px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('已结清', 0, 164);
+
+      ctx.restore();
+    }
+  }
+
+  // Shot 10: 反色海报大字 — 不再仰望，把目光还给自己
+  function renderShot10(t, lt, d) {
+    // High-contrast inverted warm ivory & charcoal poster
+    ctx.fillStyle = C.ivory;
+    ctx.fillRect(0, 0, W, H);
+
+    // Charcoal center poster panel
+    roundRectPath(64, 190, W - 128, 1240, 28);
+    ctx.fillStyle = '#161412';
+    ctx.fill();
+
+    // Giant poster typography
+    ctx.fillStyle = 'rgba(229, 154, 84, 0.14)';
+    ctx.font = `900 220px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('归位', W * 0.5, 580);
+
+    const t1 = easeOutCubic(invLerp(0.1, 0.9, lt));
+    ctx.save();
+    ctx.globalAlpha = t1;
+    ctx.fillStyle = C.ivory;
+    ctx.font = `900 84px ${FONT}`;
+    ctx.fillText('好的关系', W * 0.5, 360);
+    ctx.fillStyle = C.amberBright;
+    ctx.font = `800 62px ${FONT}`;
+    ctx.fillText('不用置顶证明', W * 0.5, 455);
+    ctx.restore();
+
+    // Moving golden dot returning from TOP slot into CENTER circle ("自己")
+    const returnProg = easeInOutCubic(invLerp(1.8, 5.2, lt));
+    const dotY = lerp(630, 1020, returnProg);
+
+    // Top empty slot
+    roundRectPath(W * 0.5 - 150, 585, 300, 90, 45);
+    ctx.strokeStyle = 'rgba(110, 104, 98, 0.55)';
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = C.graySlate;
+    ctx.font = `600 26px ${FONT}`;
+    ctx.fillText('首屏虚位 · 清空', W * 0.5, 640);
+
+    // Glowing center target circle ("自己")
+    const ringR = lerp(110, 148, returnProg);
+    drawGlow(W * 0.5, 1020, ringR * 1.9, 'rgba(229, 154, 84, 0.35)', 'rgba(229, 154, 84, 0)');
+    ctx.strokeStyle = C.amber;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 1020, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Moving luminous orb (attention)
+    ctx.fillStyle = C.amberPale;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, dotY, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = C.ivory;
+    ctx.font = `900 68px ${FONT}`;
+    ctx.fillText('自 己', W * 0.5, 1044);
+
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `600 32px ${FONT}`;
+    ctx.fillText('把散落的目光 · 稳稳收回来', W * 0.5, 1280);
+  }
+
+  // Shot 11: 微交互特写 — 手指平静划过列表，切入深夜电台音乐
+  function renderShot11(t, lt, d) {
+    drawBaseBackground('#121110', W * 0.5, H * 0.45, 'rgba(229, 154, 84, 0.16)');
+    drawDustMotes(t, C.amberPale, 18);
+
+    const p = drawPhoneFrame(150, 220, 780, 1340, '#181615', '01:55');
+
+    ctx.save();
+    roundRectPath(p.sx, p.sy, p.sw, p.sh, 40);
+    ctx.clip();
+
+    // Smooth swipe transition inside screen at lt = 3.2s
+    const swipeProg = easeInOutCubic(invLerp(2.8, 4.2, lt));
+    const listX = -swipeProg * p.sw;
+    const musicX = p.sw + listX;
+
+    // Left Screen: Calm chat list scrolling past Lin Yu without stopping
+    ctx.save();
+    ctx.translate(listX, 0);
+    ctx.fillStyle = '#1E1D1B';
+    ctx.fillRect(p.sx, p.sy, p.sw, 130);
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('微信', p.sx + p.sw * 0.5, p.sy + 92);
+
+    const scrollOff = easeInOutCubic(invLerp(0.3, 2.7, lt)) * 320;
+    const names = ['设计讨论群', '妈妈', '林屿', '周末骑行组', '书店会员群', '外卖通知'];
+    for (let i = 0; i < names.length; i++) {
+      const ry = p.sy + 140 + i * 150 - scrollOff;
+      drawChatRow(p.sx, ry, p.sw, 148, {
+        name: names[i],
+        preview: names[i] === '林屿' ? '嗯' : '晚安，明天见',
+        time: names[i] === '林屿' ? '上周' : '01:20',
+        avatarBg: names[i] === '林屿' ? '#3B3633' : '#5E4B3E',
+        initial: names[i][0],
+        pinned: false,
+        alpha: names[i] === '林屿' ? 0.65 : 1
+      });
+    }
+    ctx.restore();
+
+    // Right Screen: Warm Night Radio Player
+    ctx.save();
+    ctx.translate(musicX, 0);
+    drawGlow(p.sx + p.sw * 0.5, p.sy + 480, 320, 'rgba(229, 154, 84, 0.25)', 'rgba(0,0,0,0)');
+
+    // Spinning vinyl disc
+    const discY = p.sy + 460;
+    ctx.save();
+    ctx.translate(p.sx + p.sw * 0.5, discY);
+    ctx.rotate(t * 0.7);
+    ctx.fillStyle = '#211D1A';
+    ctx.beginPath(); ctx.arc(0, 0, 210, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(229,154,84,0.22)';
+    ctx.lineWidth = 2;
+    for (let r = 80; r < 200; r += 26) {
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = C.wine;
+    ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.amberPale;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = C.ivory;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('深夜电台 · 晚安自己', p.sx + p.sw * 0.5, p.sy + 770);
+    ctx.fillStyle = C.amberBright;
+    ctx.font = `500 26px ${FONT}`;
+    ctx.fillText('内心平静 · 正在播放', p.sx + p.sw * 0.5, p.sy + 825);
+
+    // Progress bar
+    const pbX = p.sx + 90, pbW = p.sw - 180, pbY = p.sy + 915;
+    roundRectPath(pbX, pbY, pbW, 8, 4);
+    ctx.fillStyle = '#38332E';
+    ctx.fill();
+    const prog = clamp(0.28 + lt * 0.08);
+    roundRectPath(pbX, pbY, pbW * prog, 8, 4);
+    ctx.fillStyle = C.amberBright;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pbX + pbW * prog, pbY + 4, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Calm finger swipe gesture during 0.4..2.4s
+    if (lt < 2.6) {
+      const fy = lerp(p.sy + 860, p.sy + 480, easeInOutCubic(invLerp(0.4, 2.3, lt)));
+      drawFingerCursor(p.sx + p.sw * 0.62, fy, 0.35, 0, 0);
+    }
+    ctx.restore();
+  }
+
+  // Shot 12: 体积感实体插画 + 火漆印章收尾
+  function renderShot12(t, lt, d) {
+    drawBaseBackground('#120F0D', W * 0.65, H * 0.38, 'rgba(229, 154, 84, 0.24)');
+    drawDustMotes(t, C.amberPale, 24);
+
+    // Warm wooden bedside table
+    const tableY = 1120;
+    const tGrad = ctx.createLinearGradient(0, tableY, 0, H);
+    tGrad.addColorStop(0, '#2A2019');
+    tGrad.addColorStop(1, '#100D0B');
+    ctx.fillStyle = tGrad;
+    ctx.fillRect(0, tableY, W, H - tableY);
+
+    // Bedside lamp on right
+    const lx = 760, ly = 640;
+    drawGlow(lx, ly + 40, 420, 'rgba(245, 192, 122, 0.34)', 'rgba(245, 192, 122, 0)');
+    // Lamp stem
+    ctx.fillStyle = '#594534';
+    ctx.fillRect(lx - 12, ly + 80, 24, 410);
+    roundRectPath(lx - 90, tableY - 24, 180, 26, 12);
+    ctx.fillStyle = '#423326';
+    ctx.fill();
+    // Warm fabric lampshade
+    ctx.fillStyle = '#E8A864';
+    ctx.beginPath();
+    ctx.moveTo(lx - 95, ly - 105);
+    ctx.lineTo(lx + 95, ly - 105);
+    ctx.lineTo(lx + 150, ly + 90);
+    ctx.lineTo(lx - 150, ly + 90);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ceramic mug with rising steam on left
+    const mx = 310, my = tableY - 120;
+    roundRectPath(mx - 64, my, 128, 120, 18);
+    ctx.fillStyle = C.ivory;
+    ctx.fill();
+    ctx.strokeStyle = C.ivory;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(mx + 66, my + 60, 32, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+
+    // Gentle rising steam wisps
+    for (let s = 0; s < 3; s++) {
+      ctx.strokeStyle = `rgba(239, 230, 213, ${0.22 + s * 0.06})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      const sx = mx - 26 + s * 26;
+      for (let k = 0; k < 20; k++) {
+        const py = my - 20 - k * 8;
+        const px = sx + Math.sin(t * 2.4 + k * 0.35 + s) * 12;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Smartphone resting face-down on table (peacefully off!)
+    ctx.save();
+    ctx.translate(480, tableY + 60);
+    ctx.transform(1, 0, -0.45, 0.52, 0, 0);
+    roundRectPath(-130, -90, 260, 180, 22);
+    ctx.fillStyle = '#1E1B18';
+    ctx.fill();
+    ctx.strokeStyle = '#524940';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // Camera bump
+    roundRectPath(-108, -70, 56, 56, 12);
+    ctx.fillStyle = '#0D0C0B';
+    ctx.fill();
+    ctx.restore();
+
+    // Closing poetic title (appears gently)
+    const titleAlpha = easeOutCubic(invLerp(0.4, 1.5, lt));
+    ctx.save();
+    ctx.globalAlpha = titleAlpha;
+    ctx.fillStyle = C.amberPale;
+    ctx.font = `700 46px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('置顶给值得的人', 110, 330);
+    ctx.fillStyle = C.paperMuted;
+    ctx.font = `500 32px ${FONT}`;
+    ctx.fillText('今晚，把温柔留给自己', 110, 396);
+    ctx.restore();
+
+    // Wax Seal Stamp ("自我归位 · 晚安") slams down smoothly at lt = 5.4s (t = 87.4s)
+    const stampProg = invLerp(5.4, 6.2, lt);
+    if (stampProg > 0) {
+      drawWaxSeal(W * 0.5, 1445, 118, '自我归位', '晚 安', stampProg);
+    }
+  }
+
+  const SHOT_RENDERERS = [
+    renderShot01, renderShot02, renderShot03, renderShot04,
+    renderShot05, renderShot06, renderShot07, renderShot08,
+    renderShot09, renderShot10, renderShot11, renderShot12
+  ];
+
+  // =========================================================================
+  // Master Frame Renderer (100% Pure Function of Time t)
+  // =========================================================================
+
+  function getShotAt(t) {
+    for (let i = 0; i < SHOTS.length; i++) {
+      if (t < SHOTS[i].end || i === SHOTS.length - 1) return SHOTS[i];
+    }
+    return SHOTS[0];
+  }
+
+  function renderFrame(rawTime) {
+    const t = clamp(rawTime, 0, DURATION);
+    const shot = getShotAt(t);
+    const lt = clamp(t - shot.start, 0, shot.end - shot.start);
+    const dur = shot.end - shot.start;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Render active shot
+    SHOT_RENDERERS[shot.id - 1](t, lt, dur);
+
+    // Transition overlay at end of shot (last 0.45s)
+    const transStart = dur - 0.45;
+    if (shot.trans !== 'none' && lt > transStart) {
+      drawTransitionEffect(shot.trans, (lt - transStart) / 0.45);
+    }
+
+    // Also blend opening of next shot smoothly if just entered (first 0.28s)
+    if (shot.id > 1 && lt < 0.28) {
+      const prev = SHOTS[shot.id - 2];
+      drawTransitionEffect(prev.trans, 0.5 + (lt / 0.28) * 0.5);
+    }
+
+    // Film vignette + pre-baked 256x256 grain
+    drawVignetteAndFilm(t);
+
+    // Top diary chapter badge & Bottom Tagline subtitle (y = 1675)
+    drawHeaderBadge(shot, t);
+    drawBottomTagline(t, shot);
+  }
+
+  // =========================================================================
+  // Procedural Audio Engine: Warm Rhodes Lo-Fi + Aligned Foley + tanh Limiter
+  // =========================================================================
+
+  function generateTrackPCM(sampleRate = 44100) {
+    const totalSamples = Math.floor(DURATION * sampleRate);
+    const buf = new Float32Array(totalSamples);
+    const rng = createRNG(90210);
+
+    // 72 BPM -> 1 beat = 0.83333s, 1 bar (4 beats) = 3.33333s
+    const beatDur = 60 / 72;
+    const barDur = beatDur * 4;
+
+    // Warm chord progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj7
+    const chords = [
+      [174.61, 220.00, 261.63, 329.63],
+      [164.81, 196.00, 246.94, 293.66],
+      [146.83, 174.61, 220.00, 261.63],
+      [130.81, 164.81, 196.00, 246.94]
+    ];
+    const bassNotes = [87.31, 82.41, 73.42, 65.41];
+
+    // Helper: add short impulse/foley into buffer
+    function addClick(timeSec, amp, freq, decay) {
+      const start = Math.floor(timeSec * sampleRate);
+      const len = Math.floor(decay * 5 * sampleRate);
+      for (let i = 0; i < len && start + i < totalSamples; i++) {
+        if (start + i < 0) continue;
+        const dt = i / sampleRate;
+        const env = Math.exp(-dt / decay);
+        buf[start + i] += Math.sin(2 * Math.PI * freq * dt) * env * amp;
+      }
+    }
+
+    function addWhoosh(timeSec, amp, dur) {
+      const start = Math.floor(timeSec * sampleRate);
+      const len = Math.floor(dur * sampleRate);
+      let lp = 0;
+      for (let i = 0; i < len && start + i < totalSamples; i++) {
+        if (start + i < 0) continue;
+        const u = i / len;
+        const env = Math.sin(u * Math.PI);
+        const white = rng() * 2 - 1;
+        lp = lp * 0.88 + white * 0.12;
+        buf[start + i] += lp * env * amp;
+      }
+    }
+
+    // 1. Music Bed + Vinyl Texture
+    let crackleLp = 0;
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      const barIdx = Math.floor(t / barDur) % 4;
+      const barTime = t % barDur;
+      const beatTime = t % beatDur;
+
+      // Global fade in (1.0s) & fade out (2.2s)
+      const masterEnv = clamp(t / 1.0) * clamp((DURATION - t) / 2.2);
+
+      // Warm Rhodes Electric Piano Pad (arpeggiated slightly on bar start)
+      const ch = chords[barIdx];
+      let pad = 0;
+      for (let n = 0; n < ch.length; n++) {
+        const nt = barTime - n * 0.09;
+        if (nt > 0) {
+          const env = Math.exp(-nt * 0.58) * (1 - Math.exp(-nt * 35));
+          const f = ch[n];
+          pad += (Math.sin(2 * Math.PI * f * nt) + 0.18 * Math.sin(2 * Math.PI * f * 2 * nt)) * env;
+        }
+      }
+
+      // Warm Sub Bass
+      const bassEnv = Math.exp(-barTime * 0.45) * (1 - Math.exp(-barTime * 25));
+      const bass = Math.sin(2 * Math.PI * bassNotes[barIdx] * t) * bassEnv * 0.24;
+
+      // Felt Kick on beats 0 & 2
+      const beatIdx = Math.floor(barTime / beatDur);
+      let kick = 0;
+      if (beatIdx === 0 || beatIdx === 2) {
+        if (beatTime < 0.18) {
+          const kf = 52 + 85 * Math.exp(-beatTime * 35);
+          kick = Math.sin(2 * Math.PI * kf * beatTime) * Math.exp(-beatTime * 22) * 0.22;
+        }
+      }
+
+      // Subtle vinyl crackle
+      const rawNoise = rng() * 2 - 1;
+      crackleLp = crackleLp * 0.85 + rawNoise * 0.15;
+      const pop = rng() > 0.9994 ? (rng() - 0.5) * 0.08 : 0;
+
+      buf[i] = (pad * 0.095 + bass + kick + crackleLp * 0.012 + pop) * masterEnv;
+    }
+
+    // 2. Shot-Aligned Foley SFX
+    // Shot 01: Long press (0.55s), 3-second heartbeat ticks (1.2s, 2.2s, 3.2s), Unpin click (4.2s) + slide whoosh
+    addClick(0.55, 0.18, 220, 0.035);
+    addClick(1.20, 0.12, 760, 0.015);
+    addClick(2.20, 0.13, 760, 0.015);
+    addClick(3.20, 0.15, 840, 0.015);
+    addClick(4.20, 0.28, 1280, 0.018);
+    addWhoosh(4.25, 0.20, 0.55);
+
+    // Shot transitions (soft diary page whooshes)
+    for (let s = 1; s < SHOTS.length; s++) {
+      addWhoosh(SHOTS[s].start - 0.15, 0.14, 0.38);
+    }
+
+    // Shot 06: Typing clicks (38.0s - 40.8s) & Backspace deletions (41.8s - 44.0s)
+    for (let k = 0; k < 18; k++) {
+      addClick(37.9 + k * 0.16, 0.09, 1450 + (k % 3) * 140, 0.008);
+    }
+    for (let k = 0; k < 14; k++) {
+      addClick(41.85 + k * 0.15, 0.11, 520, 0.012);
+    }
+
+    // Shot 08: Stop-loss clip sound at 56.7s
+    addClick(56.7, 0.22, 1620, 0.02);
+
+    // Shot 09: Receipt paper tear at 62.6s
+    addWhoosh(62.5, 0.24, 0.62);
+
+    // Shot 12: Wax Seal Stamp impact at 87.45s
+    addClick(87.45, 0.38, 115, 0.09);
+    addClick(87.46, 0.18, 420, 0.03);
+
+    // Final tanh Soft Limiter
+    for (let i = 0; i < totalSamples; i++) {
+      buf[i] = Math.tanh(buf[i] * 1.15);
+    }
+    return buf;
+  }
+
+  // =========================================================================
+  // Playback, Scrubbing, WebAudio Sync & Export Hooks
+  // =========================================================================
+
+  let currentTime = 0;
+  let isPlaying = false;
+  let isMuted = false;
+  let lastPerfTime = 0;
+  let rafId = null;
+
+  let audioCtx = null;
+  let audioBuffer = null;
+  let audioSource = null;
+  let gainNode = null;
+  let audioStartedAt = 0;
+  let audioOffset = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const sr = audioCtx.sampleRate || 44100;
+      const pcm = generateTrackPCM(sr);
+      audioBuffer = audioCtx.createBuffer(1, pcm.length, sr);
+      audioBuffer.getChannelData(0).set(pcm);
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = isMuted ? 0 : 1;
+      gainNode.connect(audioCtx.destination);
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function stopAudioSource() {
+    if (audioSource) {
+      try { audioSource.stop(); } catch (e) {}
+      try { audioSource.disconnect(); } catch (e) {}
+      audioSource = null;
+    }
+  }
+
+  function startAudioFrom(offsetSec) {
+    ensureAudio();
+    if (!audioCtx || !audioBuffer) return;
+    stopAudioSource();
+    audioSource = audioCtx.createBufferSource();
+    audioSource.buffer = audioBuffer;
+    audioSource.connect(gainNode);
+    const clampedOffset = clamp(offsetSec, 0, DURATION - 0.05);
+    audioStartedAt = audioCtx.currentTime;
+    audioOffset = clampedOffset;
+    audioSource.start(0, clampedOffset);
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    scrubber.value = currentTime.toFixed(2);
+    timeText.textContent = `${formatMMSS(currentTime)} / ${formatMMSS(DURATION)}`;
+    playPauseBtn.textContent = isPlaying ? '暂停' : '播放';
+    muteBtn.textContent = isMuted ? '静音' : '声音';
+  }
+
+  function tick(now) {
+    if (!isPlaying) return;
+    if (audioCtx && audioSource && audioCtx.state === 'running') {
+      currentTime = audioOffset + (audioCtx.currentTime - audioStartedAt);
+    } else {
+      currentTime += (now - lastPerfTime) / 1000;
+    }
+    lastPerfTime = now;
+
+    if (currentTime >= DURATION) {
+      currentTime = DURATION;
+      isPlaying = false;
+      stopAudioSource();
+      renderFrame(currentTime);
+      updateUI();
+      return;
+    }
+
+    renderFrame(currentTime);
+    updateUI();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function play() {
+    if (currentTime >= DURATION - 0.05) currentTime = 0;
+    overlay.classList.add('hidden');
+    isPlaying = true;
+    lastPerfTime = performance.now();
+    startAudioFrom(currentTime);
+    updateUI();
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    isPlaying = false;
+    cancelAnimationFrame(rafId);
+    stopAudioSource();
+    updateUI();
+  }
+
+  overlay.addEventListener('click', () => {
+    play();
+  });
+
+  playPauseBtn.addEventListener('click', () => {
+    if (isPlaying) pause();
+    else play();
+  });
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (gainNode && audioCtx) {
+      gainNode.gain.setValueAtTime(isMuted ? 0 : 1, audioCtx.currentTime);
+    }
+    updateUI();
+  });
+
+  scrubber.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    currentTime = clamp(val, 0, DURATION);
+    renderFrame(currentTime);
+    updateUI();
+    if (isPlaying) startAudioFrom(currentTime);
+  });
+
+  // Mandatory Export & Headless Render Hooks
+  window.__duration = DURATION;
+  window.__getCanvas = () => canvas;
+  window.__seekTo = (timeSec) => {
+    pause();
+    currentTime = clamp(Number(timeSec) || 0, 0, DURATION);
+    renderFrame(currentTime);
+    updateUI();
+  };
+  window.__setExportMode = (flag) => {
+    const on = Boolean(flag);
+    if (on) {
+      overlay.classList.add('hidden');
+      controls.classList.add('hidden-export');
+    } else {
+      controls.classList.remove('hidden-export');
+    }
+  };
+  window.__renderAudio = (sampleRate = 44100) => generateTrackPCM(sampleRate);
+
+  // Initial synchronous render at t = 0
+  renderFrame(0);
+  updateUI();
+})();
+</script>
+</body>
+</html>

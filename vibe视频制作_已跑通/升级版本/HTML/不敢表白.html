@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>为什么我们聊了三个月，却谁都不敢先表白？</title>
+<style>
+  :root {
+    --bg: #0b0a0d;
+    --panel: rgba(20, 18, 24, 0.9);
+    --amber: #f5a623;
+    --cream: #f2e8d9;
+    --wine: #9e2a3b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg);
+    color: var(--cream);
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stageWrap {
+    position: relative;
+    width: min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    background: #111014;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #startOverlay {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(48, 32, 24, 0.88), rgba(12, 10, 14, 0.96));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px; z-index: 20; cursor: pointer; padding: 28px; text-align: center;
+    transition: opacity 0.4s ease;
+  }
+  #startOverlay.hidden { opacity: 0; pointer-events: none; }
+  .badge {
+    border: 1px solid rgba(245, 166, 35, 0.55);
+    color: var(--amber);
+    font-size: 12px; letter-spacing: 3px; padding: 6px 14px; border-radius: 999px;
+    background: rgba(245, 166, 35, 0.08);
+  }
+  .overlayTitle {
+    font-size: clamp(20px, 4.4vw, 28px);
+    font-weight: 700; line-height: 1.45; color: var(--cream);
+    max-width: 88%;
+  }
+  .overlaySub {
+    font-size: 13px; color: rgba(242, 232, 217, 0.65); line-height: 1.6;
+  }
+  .playPill {
+    margin-top: 8px;
+    padding: 13px 34px; border-radius: 999px;
+    background: linear-gradient(135deg, #f5a623, #d47a22);
+    color: #161210; font-weight: 700; font-size: 15px; letter-spacing: 1px;
+    box-shadow: 0 8px 28px rgba(245, 166, 35, 0.32);
+  }
+  #controls {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 15;
+    background: var(--panel);
+    border: 1px solid rgba(242, 232, 217, 0.14);
+    border-radius: 14px;
+    padding: 8px 12px;
+    display: flex; align-items: center; gap: 10px;
+    backdrop-filter: blur(8px);
+    transition: opacity 0.25s ease;
+  }
+  #controls.hidden { opacity: 0; pointer-events: none; }
+  .ctrlBtn {
+    background: rgba(245, 166, 35, 0.16);
+    border: 1px solid rgba(245, 166, 35, 0.4);
+    color: var(--amber);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ctrlBtn:hover { background: rgba(245, 166, 35, 0.28); }
+  #scrubber {
+    flex: 1; accent-color: var(--amber); cursor: pointer; height: 4px;
+  }
+  #timeText {
+    font-size: 11px; color: rgba(242, 232, 217, 0.8);
+    font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <canvas id="mainCanvas" width="1080" height="1920"></canvas>
+  <div id="startOverlay">
+    <div class="badge">SKIN-A · 深夜拟物胶片日记</div>
+    <div class="overlayTitle">为什么我们聊了三个月，<br>却谁都不敢先表白？</div>
+    <div class="overlaySub">9:16 竖屏有声知识大赏 · 90 秒原声合成配乐与拟音</div>
+    <div class="playPill">点击开启有声播放</div>
+  </div>
+  <div id="controls">
+    <button id="playBtn" class="ctrlBtn">播放</button>
+    <input id="scrubber" type="range" min="0" max="90" step="0.01" value="0" />
+    <span id="timeText">00:00 / 01:30</span>
+    <button id="muteBtn" class="ctrlBtn">静音</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== 1. 常量与确定性随机数 ====================
+  const W = 1080;
+  const H = 1920;
+  const DURATION = 90.0;
+  const FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+
+  const PAL = {
+    bg: '#111014',
+    bgWarm: '#1B171D',
+    card: '#231E26',
+    cream: '#F2E8D9',
+    creamDim: '#D8CBB8',
+    amber: '#F5A623',
+    amberLight: '#FFD07B',
+    amberDeep: '#B86A14',
+    wine: '#8E2434',
+    wineBright: '#C7384D',
+    wxGreen: '#8CE661',
+    wxDark: '#2A3F24',
+    slate: '#8B827C',
+    ink: '#1E1918'
+  };
+
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  const mapRange = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+
+  // ==================== 2. 离屏纹理预烘焙 (禁止每帧 shadowBlur) ====================
+  const canvas = document.getElementById('mainCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function buildNoisePattern(size, seed, alphaMax, warm) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const rng = createRNG(seed);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = rng();
+      const v = warm ? (180 + n * 70) : (n * 255);
+      img.data[i] = v;
+      img.data[i + 1] = warm ? v * 0.93 : v;
+      img.data[i + 2] = warm ? v * 0.84 : v;
+      img.data[i + 3] = Math.floor(rng() * alphaMax);
+    }
+    g.putImageData(img, 0, 0);
+    return ctx.createPattern(c, 'repeat');
+  }
+
+  const filmGrainPattern = buildNoisePattern(256, 20260916, 22, false);
+  const paperGrainPattern = buildNoisePattern(256, 901234, 28, true);
+
+  // ==================== 3. 通用拟物绘制组件库 ====================
+  function roundRect(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function drawDropOffsetCard(x, y, w, h, r, fill, stroke, offset = 14) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    roundRect(ctx, x + offset, y + offset + 4, w, h, r);
+    ctx.fill();
+    ctx.fillStyle = fill;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSoftGlow(x, y, radius, r, g, b, alpha) {
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
+    grad.addColorStop(0.5, `rgba(${r},${g},${b},${alpha * 0.35})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawNightBackdrop(t, mode = 'dark') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    if (mode === 'posterLight') {
+      grad.addColorStop(0, '#EFE4D3');
+      grad.addColorStop(1, '#DFCFB8');
+    } else if (mode === 'wine') {
+      grad.addColorStop(0, '#231016');
+      grad.addColorStop(0.55, '#170E13');
+      grad.addColorStop(1, '#0F0D11');
+    } else {
+      grad.addColorStop(0, '#17141B');
+      grad.addColorStop(0.55, '#121015');
+      grad.addColorStop(1, '#0C0B0F');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 胶片微暗角与暖光斑
+    if (mode !== 'posterLight') {
+      const drift = Math.sin(t * 0.4) * 40;
+      drawSoftGlow(540 + drift, 520, 620, 245, 166, 35, 0.09);
+      drawSoftGlow(220, 1280 - drift, 480, 142, 36, 52, 0.11);
+    }
+  }
+
+  function drawPhoneFrame(x, y, w, h, title, rightLabel) {
+    drawDropOffsetCard(x, y, w, h, 54, '#0D0C10', '#3E3844', 18);
+    // 屏幕内框
+    const pad = 22;
+    ctx.save();
+    roundRect(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 38);
+    ctx.fillStyle = '#17161B';
+    ctx.fill();
+    ctx.clip();
+
+    // 顶部微信导航栏
+    ctx.fillStyle = '#1F1D24';
+    ctx.fillRect(x + pad, y + pad, w - pad * 2, 118);
+    ctx.fillStyle = 'rgba(242,232,217,0.08)';
+    ctx.fillRect(x + pad, y + pad + 117, w - pad * 2, 2);
+
+    // 灵动岛胶囊
+    roundRect(ctx, x + w / 2 - 78, y + pad + 16, 156, 32, 16);
+    ctx.fillStyle = '#070709';
+    ctx.fill();
+
+    // 返回箭头 & 标题
+    ctx.strokeStyle = PAL.cream;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + pad + 42, y + pad + 72);
+    ctx.lineTo(x + pad + 26, y + pad + 86);
+    ctx.lineTo(x + pad + 42, y + pad + 100);
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `600 30px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(title, x + w / 2, y + pad + 96);
+
+    if (rightLabel) {
+      ctx.fillStyle = PAL.amber;
+      ctx.font = `600 22px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(rightLabel, x + w - pad - 28, y + pad + 94);
+    }
+    ctx.restore();
+  }
+
+  function drawChatBubble(x, y, text, isRight, alpha = 1, scale = 1, customFill = null) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `500 32px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    const bw = Math.max(120, tw + 56);
+    const bh = 74;
+    const bx = isRight ? x - bw : x;
+    const cx = bx + bw / 2;
+    const cy = y + bh / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -cy);
+
+    ctx.fillStyle = customFill || (isRight ? PAL.wxGreen : '#2A2730');
+    roundRect(ctx, bx, y, bw, bh, 18);
+    ctx.fill();
+
+    // 小三角
+    ctx.beginPath();
+    if (isRight) {
+      ctx.moveTo(bx + bw - 2, y + 24);
+      ctx.lineTo(bx + bw + 14, y + 34);
+      ctx.lineTo(bx + bw - 2, y + 46);
+    } else {
+      ctx.moveTo(bx + 2, y + 24);
+      ctx.lineTo(bx - 14, y + 34);
+      ctx.lineTo(bx + 2, y + 46);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = isRight ? '#172213' : PAL.cream;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + 28, y + bh / 2 + 1);
+    ctx.restore();
+  }
+
+  function drawStickerCard(x, y, title, sub, isRight = false) {
+    ctx.save();
+    const w = 220, h = 195;
+    const bx = isRight ? x - w : x;
+    drawDropOffsetCard(bx, y, w, h, 24, '#292530', 'rgba(245,166,35,0.35)', 8);
+    // 睡觉月亮小猫拟物简绘
+    const cx = bx + w / 2, cy = y + 76;
+    ctx.fillStyle = PAL.amber;
+    ctx.beginPath();
+    ctx.arc(cx - 26, cy - 22, 22, 0.4, Math.PI * 1.75);
+    ctx.fill();
+    // 猫头
+    ctx.fillStyle = PAL.cream;
+    ctx.beginPath();
+    ctx.arc(cx + 8, cy + 8, 34, 0, Math.PI * 2);
+    ctx.fill();
+    // 猫耳
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy - 10); ctx.lineTo(cx - 24, cy - 38); ctx.lineTo(cx, cy - 22);
+    ctx.moveTo(cx + 16, cy - 22); ctx.lineTo(cx + 38, cy - 38); ctx.lineTo(cx + 34, cy - 10);
+    ctx.fill();
+    // 闭眼弯眉
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(cx - 5, cy + 6, 8, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 21, cy + 6, 8, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(title, cx, y + 152);
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(sub, cx, y + 180);
+    ctx.restore();
+  }
+
+  function drawDiaryCard(x, y, w, h, rotRad, headerTag) {
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(rotRad);
+    ctx.translate(-w / 2, -h / 2);
+    drawDropOffsetCard(0, 0, w, h, 26, PAL.cream, '#CBBAA2', 16);
+    // 纸张纹理与横线
+    ctx.save();
+    roundRect(ctx, 0, 0, w, h, 26);
+    ctx.clip();
+    ctx.fillStyle = paperGrainPattern;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(139, 130, 124, 0.22)';
+    ctx.lineWidth = 2;
+    for (let ly = 135; ly < h - 40; ly += 66) {
+      ctx.beginPath();
+      ctx.moveTo(46, ly); ctx.lineTo(w - 46, ly);
+      ctx.stroke();
+    }
+    // 左侧红边装订线
+    ctx.strokeStyle = 'rgba(199, 56, 77, 0.35)';
+    ctx.beginPath();
+    ctx.moveTo(86, 0); ctx.lineTo(86, h);
+    ctx.stroke();
+    // 顶部胶带
+    ctx.fillStyle = 'rgba(245, 166, 35, 0.45)';
+    ctx.fillRect(w / 2 - 90, -10, 180, 38);
+    ctx.restore();
+
+    if (headerTag) {
+      ctx.fillStyle = PAL.wine;
+      ctx.font = `700 26px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(headerTag, 112, 82);
+    }
+    ctx.restore();
+  }
+
+  function drawHeart(cx, cy, size, fill) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.35);
+    ctx.bezierCurveTo(-size, -size * 0.35, -size * 0.55, -size * 1.15, 0, -size * 0.45);
+    ctx.bezierCurveTo(size * 0.55, -size * 1.15, size, -size * 0.35, 0, size * 0.35);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFilmHUD(t, sceneIdx, sceneTitle) {
+    ctx.save();
+    // 顶部胶片齿孔装饰条
+    ctx.fillStyle = 'rgba(10, 9, 12, 0.65)';
+    ctx.fillRect(0, 0, W, 118);
+    ctx.fillStyle = 'rgba(242, 232, 217, 0.14)';
+    for (let sx = 28; sx < W; sx += 54) {
+      roundRect(ctx, sx, 16, 26, 16, 4);
+      ctx.fill();
+    }
+    // 录制点与页码
+    const blink = Math.sin(t * 5) > 0 ? 1 : 0.35;
+    ctx.fillStyle = `rgba(199, 56, 77, ${blink})`;
+    ctx.beginPath();
+    ctx.arc(58, 76, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`CH.${String(sceneIdx + 1).padStart(2, '0')} · ${sceneTitle}`, 82, 85);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 24px ${FONT}`;
+    ctx.fillText(`${t.toFixed(1)}s / 90.0s`, W - 48, 85);
+    ctx.restore();
+  }
+
+  // ==================== 4. 39 句时间对齐字幕数据 ====================
+  const SUBTITLES = [
+    [0.15, 2.45, '聊天记录滚过满屏的哈哈哈哈，'],
+    [2.50, 5.00, '还有每天准时送达的晚安表情包。'],
+    [5.05, 7.45, '可整整九十天，谁也没提那三个字。'],
+
+    [7.55, 9.95, '对话框里打了又删的那句喜欢，'],
+    [10.00, 12.50, '最后还是变成了体面的早点休息。'],
+    [12.55, 14.95, '两个聪明人，都在等对方先开口。'],
+
+    [15.05, 17.60, '心理学家把这种拉扯叫做模糊区，'],
+    [17.65, 20.15, '比普通朋友更近，却还隔着一层纸。'],
+    [20.20, 22.45, '越是害怕失去，越不敢轻易下注。'],
+
+    [22.55, 25.25, '从博弈论看，暧昧就是一场囚徒困境。'],
+    [25.30, 27.75, '谁先开口表白，谁就交出了主动权，'],
+    [27.80, 29.95, '还要独自承担被婉拒的尴尬。'],
+
+    [30.05, 32.10, '人脑天生厌恶失去的痛感，'],
+    [32.15, 34.00, '远大于冒险得到的快乐。'],
+    [34.05, 35.90, '维持现状还能每晚聊天，'],
+    [35.95, 37.95, '一旦捅破可能朋友都没得做。'],
+
+    [38.05, 40.00, '于是开始小心翼翼地试探。'],
+    [40.05, 42.00, '发一条若有所指的朋友圈，'],
+    [42.05, 44.00, '分享一首藏着心意的情歌，'],
+    [44.05, 45.95, '装作随口一问，其实慌得要命。'],
+
+    [46.05, 48.15, '可暧昧就像一颗多巴胺糖果，'],
+    [48.20, 50.30, '前三个月甜到上头满是微醺。'],
+    [50.35, 52.15, '超过九十天还不肯推进，'],
+    [52.20, 53.95, '甜味就会慢慢熬成苦涩。'],
+
+    [54.05, 55.90, '热情会慢慢耗成礼貌敷衍，'],
+    [55.95, 57.65, '错过窗口期就再难回头。'],
+    [57.70, 59.35, '很多散场不是因为不爱，'],
+    [59.40, 60.95, '只是彼此都等了太久。'],
+
+    [61.05, 63.40, '真正成熟的破局不是冲动表白，'],
+    [63.45, 65.60, '而是把暧昧变成具体的邀约。'],
+    [65.65, 67.95, '约看场深夜电影，或带杯热奶茶。'],
+
+    [68.05, 70.60, '如果他次次赴约还主动安排下次，'],
+    [70.65, 72.85, '别怀疑，答案早已写在行动里，'],
+    [72.90, 75.45, '剩下的只是挑个好天气亲口盖章。'],
+
+    [75.55, 77.75, '成年人的心动总爱算计体面，'],
+    [77.80, 80.10, '可爱情总偏爱先迈出一步的人。'],
+    [80.15, 82.45, '哪怕结果未知，至少不必留遗憾。'],
+
+    [82.55, 84.45, '别再只发晚安的表情包了，'],
+    [84.50, 86.65, '今晚，就由你先发出那句话吧。']
+  ];
+
+  function drawSubtitle(t) {
+    let active = null;
+    for (let i = 0; i < SUBTITLES.length; i++) {
+      if (t >= SUBTITLES[i][0] && t <= SUBTITLES[i][1]) {
+        active = SUBTITLES[i];
+        break;
+      }
+    }
+    if (!active) return;
+
+    const fadeIn = mapRange(t, active[0], active[0] + 0.14);
+    const fadeOut = 1 - mapRange(t, active[1] - 0.12, active[1]);
+    const alpha = Math.min(fadeIn, fadeOut);
+    if (alpha <= 0.01) return;
+
+    const text = active[2];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `700 42px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    const pw = Math.min(940, tw + 74);
+    const ph = 88;
+    const cy = 1675; // 距底边 ~12.7%
+    const px = W / 2 - pw / 2;
+    const py = cy - ph / 2;
+
+    ctx.fillStyle = 'rgba(14, 12, 17, 0.86)';
+    roundRect(ctx, px, py, pw, ph, 22);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 166, 35, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.cream;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, W / 2, cy + 2);
+    ctx.restore();
+  }
+
+  // ==================== 5. 12 个独立分镜渲染函数 ====================
+  const SCENES = [
+    { start: 0.0,  end: 7.5,  title: '满屏晚安', trans: 'none', fn: renderS01 },
+    { start: 7.5,  end: 15.0, title: '打了又删', trans: 'diag', fn: renderS02 },
+    { start: 15.0, end: 22.5, title: '模糊区拉扯', trans: 'push', fn: renderS03 },
+    { start: 22.5, end: 30.0, title: '囚徒困境', trans: 'zoom', fn: renderS04 },
+    { start: 30.0, end: 38.0, title: '损失厌恶', trans: 'diag', fn: renderS05 },
+    { start: 38.0, end: 46.0, title: '安全试探', trans: 'flash', fn: renderS06 },
+    { start: 46.0, end: 54.0, title: '多巴胺糖果', trans: 'push', fn: renderS07 },
+    { start: 54.0, end: 61.0, title: '错过窗口期', trans: 'zoom', fn: renderS08 },
+    { start: 61.0, end: 68.0, title: '具体邀约', trans: 'diag', fn: renderS09 },
+    { start: 68.0, end: 75.5, title: '行动的答案', trans: 'push', fn: renderS10 },
+    { start: 75.5, end: 82.5, title: '先迈出一步', trans: 'zoom', fn: renderS11 },
+    { start: 82.5, end: 90.0, title: '今晚先开口', trans: 'flash', fn: renderS12 }
+  ];
+
+  // S01: 微交互特写 - 微信长卷聊天与90天计数
+  function renderS01(t, p) {
+    drawNightBackdrop(t);
+    const dayNum = Math.min(90, Math.floor(1 + easeOutCubic(p) * 89));
+    // 顶部大标题角标
+    ctx.save();
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 32px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`DAY ${String(dayNum).padStart(2, '0')} · 深夜 23:58`, W / 2, 232);
+    ctx.restore();
+
+    const phoneX = 140, phoneY = 278, phoneW = 800, phoneH = 1230;
+    drawPhoneFrame(phoneX, phoneY, phoneW, phoneH, '置顶联系人', `${dayNum}天`);
+
+    // 滚动聊天区裁剪
+    ctx.save();
+    roundRect(ctx, phoneX + 26, phoneY + 145, phoneW - 52, phoneH - 275, 16);
+    ctx.clip();
+
+    const scrollY = easeInOutCubic(mapRange(p, 0.05, 0.72)) * 520;
+    const base = phoneY + 190 - scrollY;
+    const msgs = [
+      { txt: '哈哈哈哈真的太好笑了', r: true, y: 0 },
+      { txt: '哈哈哈哈我也觉得', r: false, y: 102 },
+      { txt: '哈哈哈哈笑死我了', r: true, y: 204 },
+      { txt: '太晚啦 早点睡哦', r: false, y: 306 },
+      { txt: '嗯嗯 晚安明天聊', r: true, y: 408 },
+      { txt: '哈哈哈哈哈哈哈哈', r: false, y: 510 },
+      { txt: '早点休息 晚安~', r: true, y: 612 }
+    ];
+    msgs.forEach((m, idx) => {
+      const appear = easeOutBack(mapRange(p, idx * 0.04, idx * 0.04 + 0.16));
+      if (appear > 0.01) {
+        drawChatBubble(m.r ? phoneX + phoneW - 64 : phoneX + 64, base + m.y, m.txt, m.r, appear, 0.85 + 0.15 * appear);
+      }
+    });
+
+    // 表情包弹窗
+    const st1 = easeOutBack(mapRange(p, 0.34, 0.50));
+    if (st1 > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = st1;
+      drawStickerCard(phoneX + 68, base + 710, '晚安', '23:57 已发送', false);
+      ctx.restore();
+    }
+    const st2 = easeOutBack(mapRange(p, 0.48, 0.64));
+    if (st2 > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = st2;
+      drawStickerCard(phoneX + phoneW - 68, base + 840, '好梦', '23:58 已发送', true);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 底部输入框与最后悬停的“那三个字”
+    ctx.save();
+    roundRect(ctx, phoneX + 36, phoneY + phoneH - 114, phoneW - 72, 74, 22);
+    ctx.fillStyle = '#24222A';
+    ctx.fill();
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `500 28px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('输入消息...', phoneX + 64, phoneY + phoneH - 68);
+
+    // 结尾浮现酒红印章标签“那三个字：___”
+    const tagAlpha = easeOutCubic(mapRange(p, 0.70, 0.88));
+    if (tagAlpha > 0.01) {
+      ctx.globalAlpha = tagAlpha;
+      const ty = lerp(1180, 1140, tagAlpha);
+      drawDropOffsetCard(240, ty, 600, 126, 20, PAL.wine, PAL.amberLight, 12);
+      ctx.fillStyle = PAL.cream;
+      ctx.font = `700 44px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('90天，谁也没提“我喜欢你”', W / 2, ty + 78);
+    }
+    ctx.restore();
+  }
+
+  // S02: 倾斜手账卡片 - 台灯光下反复打字又删掉
+  function renderS02(t, p) {
+    drawNightBackdrop(t);
+    // 暖琥珀台灯锥形光束
+    ctx.save();
+    const lampGrad = ctx.createLinearGradient(540, 120, 540, 1520);
+    lampGrad.addColorStop(0, 'rgba(245, 166, 35, 0.28)');
+    lampGrad.addColorStop(0.6, 'rgba(245, 166, 35, 0.08)');
+    lampGrad.addColorStop(1, 'rgba(245, 166, 35, 0)');
+    ctx.fillStyle = lampGrad;
+    ctx.beginPath();
+    ctx.moveTo(410, 140); ctx.lineTo(670, 140);
+    ctx.lineTo(1010, 1520); ctx.lineTo(70, 1520);
+    ctx.closePath();
+    ctx.fill();
+    // 台灯罩
+    ctx.fillStyle = '#2B2420';
+    ctx.beginPath();
+    ctx.moveTo(430, 120); ctx.lineTo(650, 120);
+    ctx.lineTo(690, 210); ctx.lineTo(390, 210);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(420, 204, 240, 10);
+    ctx.restore();
+
+    // 倾斜手账日记本
+    const rot = -0.04 + Math.sin(t * 0.9) * 0.008;
+    drawDiaryCard(120, 310, 840, 980, rot, '00:12 · 心事草稿箱');
+
+    // 手账内拟物输入条演戏
+    ctx.save();
+    ctx.translate(540, 800);
+    ctx.rotate(rot);
+    ctx.translate(-540, -800);
+
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `700 44px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('在输入框停了 17 分钟…', 220, 485);
+
+    // 拟物白框输入栏
+    drawDropOffsetCard(200, 560, 680, 124, 24, '#FFFFFF', '#D0C2AE', 8);
+    const fullStr = '其实我好像有点喜欢你';
+    let shown = '';
+    let isDeleted = false;
+    if (p < 0.36) {
+      const cnt = Math.floor(mapRange(p, 0.05, 0.34) * fullStr.length);
+      shown = fullStr.slice(0, cnt);
+    } else if (p < 0.60) {
+      const cnt = Math.ceil((1 - mapRange(p, 0.38, 0.58)) * fullStr.length);
+      shown = fullStr.slice(0, cnt);
+      isDeleted = cnt === 0;
+    } else {
+      const rep = '早点休息，明天见 😊';
+      const cnt = Math.floor(mapRange(p, 0.62, 0.85) * rep.length);
+      shown = rep.slice(0, cnt);
+      isDeleted = true;
+    }
+
+    ctx.fillStyle = isDeleted ? '#2D6A23' : PAL.wine;
+    ctx.font = `700 40px ${FONT}`;
+    ctx.fillText(shown, 236, 636);
+
+    // 闪烁光标
+    if (Math.sin(t * 10) > 0) {
+      const tw = ctx.measureText(shown).width;
+      ctx.fillStyle = PAL.amberDeep;
+      ctx.fillRect(240 + tw, 600, 4, 46);
+    }
+
+    // 便利贴结论
+    const noteA = easeOutBack(mapRange(p, 0.66, 0.86));
+    if (noteA > 0.01) {
+      ctx.save();
+      ctx.translate(560, 960);
+      ctx.rotate(0.06);
+      ctx.scale(noteA, noteA);
+      drawDropOffsetCard(-230, -110, 460, 220, 14, '#FFE38E', '#D5B257', 10);
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `700 38px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('两个聪明人', 0, -18);
+      ctx.fillStyle = PAL.wine;
+      ctx.fillText('都在等对方先开口', 0, 44);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // S03: 上下分屏 - “对方正在输入…” 与心率/模糊区磁铁
+  function renderS03(t, p) {
+    drawNightBackdrop(t);
+
+    // 上屏：顶部手机状态栏特写
+    ctx.save();
+    drawDropOffsetCard(110, 200, 860, 520, 34, '#1D1B22', 'rgba(242,232,217,0.2)', 14);
+    ctx.fillStyle = '#26232D';
+    roundRect(ctx, 134, 224, 812, 128, 22);
+    ctx.fill();
+
+    // 闪烁“对方正在输入…”
+    const dotCount = (Math.floor(t * 4) % 3) + 1;
+    const typingOn = Math.sin(t * 2.3) > -0.45;
+    ctx.fillStyle = typingOn ? PAL.amberLight : PAL.slate;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(typingOn ? `对方正在输入${'.'.repeat(dotCount)}` : '对方已停止输入', W / 2, 302);
+
+    // 时钟跳动与焦灼等待条
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `600 30px ${FONT}`;
+    ctx.fillText('等待回复倒计时 · 心跳 118 BPM', W / 2, 430);
+
+    // 心电锯齿线
+    ctx.strokeStyle = PAL.wineBright;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let x = 180; x <= 900; x += 12) {
+      const phase = ((x * 0.045 - t * 6.5) % 6.28 + 6.28) % 6.28;
+      let yOff = 0;
+      if (phase > 2.6 && phase < 3.4) {
+        yOff = Math.sin((phase - 2.6) * 8) * 78;
+      } else {
+        yOff = Math.sin(phase * 2) * 8;
+      }
+      const py = 580 - yOff;
+      if (x === 180) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 分隔标签：模糊区 AMBIGUOUS ZONE
+    ctx.save();
+    ctx.strokeStyle = PAL.amber;
+    ctx.setLineDash([18, 14]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(110, 810); ctx.lineTo(970, 810);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    drawDropOffsetCard(310, 770, 460, 78, 39, PAL.wine, PAL.amber, 8);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('心理模糊区 · 那层窗户纸', W / 2, 821);
+    ctx.restore();
+
+    // 下屏：两枚靠近却不越线的磁铁卡片
+    ctx.save();
+    drawDropOffsetCard(110, 890, 860, 560, 34, '#18161D', 'rgba(245,166,35,0.22)', 14);
+    const pull = Math.sin(p * Math.PI * 2.5) * 42;
+    const leftX = 330 + Math.abs(pull);
+    const rightX = 750 - Math.abs(pull);
+    const cy = 1140;
+
+    // 居中窗户纸竖线
+    ctx.strokeStyle = 'rgba(242, 232, 217, 0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 950); ctx.lineTo(W / 2, 1340);
+    ctx.stroke();
+
+    // 左侧磁铁/气泡人偶
+    drawDropOffsetCard(leftX - 110, cy - 85, 160, 170, 28, '#2D2A36', PAL.creamDim, 10);
+    drawHeart(leftX - 30, cy - 10, 34, PAL.amber);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 26px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('我想靠近', leftX - 30, cy + 56);
+
+    // 右侧磁铁/气泡人偶
+    drawDropOffsetCard(rightX - 50, cy - 85, 160, 170, 28, '#2D2A36', PAL.wxGreen, 10);
+    drawHeart(rightX + 30, cy - 10, 34, PAL.wineBright);
+    ctx.fillStyle = PAL.cream;
+    ctx.fillText('我怕失去', rightX + 30, cy + 56);
+
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText('比朋友更近 · 却不敢下注', W / 2, 1404);
+    ctx.restore();
+  }
+
+  // S04: 体积感实体插画 - 博弈论天平与盖牌囚徒困境
+  function renderS04(t, p) {
+    drawNightBackdrop(t, 'wine');
+
+    // 天鹅绒牌桌背景框
+    drawDropOffsetCard(95, 220, 890, 1260, 42, '#2B131A', 'rgba(245,166,35,0.45)', 18);
+
+    // 标题
+    ctx.save();
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 40px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('暧昧的博弈论：囚徒困境', W / 2, 315);
+
+    // 铜质实体天平
+    const tilt = Math.sin(p * Math.PI * 2) * 0.16 - 0.12 * easeOutCubic(p);
+    const pivotX = W / 2, pivotY = 475;
+    // 立柱与底座
+    ctx.fillStyle = '#C98A2C';
+    ctx.fillRect(pivotX - 10, pivotY, 20, 270);
+    roundRect(ctx, pivotX - 130, pivotY + 258, 260, 28, 12);
+    ctx.fill();
+
+    // 旋转横梁
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(tilt);
+    ctx.fillStyle = PAL.amberLight;
+    roundRect(ctx, -280, -10, 560, 20, 10);
+    ctx.fill();
+
+    // 左盘：主动权
+    ctx.strokeStyle = PAL.creamDim;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-250, 10); ctx.lineTo(-300, 130);
+    ctx.moveTo(-250, 10); ctx.lineTo(-200, 130);
+    ctx.stroke();
+    ctx.fillStyle = '#D99B38';
+    ctx.beginPath();
+    ctx.arc(-250, 130, 68, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 26px ${FONT}`;
+    ctx.fillText('交出主动权', -250, 118);
+
+    // 右盘：被拒风险
+    ctx.beginPath();
+    ctx.moveTo(250, 10); ctx.lineTo(200, 130);
+    ctx.moveTo(250, 10); ctx.lineTo(300, 130);
+    ctx.stroke();
+    ctx.fillStyle = PAL.wineBright;
+    ctx.beginPath();
+    ctx.arc(250, 130, 68, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = PAL.cream;
+    ctx.fillText('被拒尴尬', 250, 118);
+    ctx.restore();
+
+    // 下方两张实体盖着的扑克牌
+    const cardLift = easeOutBack(mapRange(p, 0.2, 0.6));
+    const cardY = 860 - cardLift * 30;
+    // 左牌
+    ctx.save();
+    ctx.translate(310, cardY + 170);
+    ctx.rotate(-0.08);
+    drawDropOffsetCard(-135, -170, 270, 340, 22, '#1A1720', PAL.amber, 14);
+    ctx.strokeStyle = 'rgba(245,166,35,0.4)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -112, -146, 224, 292, 14);
+    ctx.stroke();
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 44px ${FONT}`;
+    ctx.fillText('?', 0, -24);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText('先表白', 0, 56);
+    ctx.fillStyle = PAL.wineBright;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText('风险 100%', 0, 106);
+    ctx.restore();
+
+    // 右牌
+    ctx.save();
+    ctx.translate(770, cardY + 170);
+    ctx.rotate(0.08);
+    drawDropOffsetCard(-135, -170, 270, 340, 22, '#1A1720', PAL.creamDim, 14);
+    ctx.strokeStyle = 'rgba(242,232,217,0.3)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -112, -146, 224, 292, 14);
+    ctx.stroke();
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `700 44px ${FONT}`;
+    ctx.fillText('...', 0, -24);
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText('继续装傻', 0, 56);
+    ctx.fillStyle = PAL.wxGreen;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText('安全 0 伤', 0, 106);
+    ctx.restore();
+
+    // 底部结论框
+    drawDropOffsetCard(190, 1290, 700, 118, 22, '#160D10', PAL.amber, 10);
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 36px ${FONT}`;
+    ctx.fillText('谁先翻牌 · 谁就先输掉筹码', W / 2, 1362);
+    ctx.restore();
+  }
+
+  // S05: 反色海报大字 - 损失厌恶曲线与碎裂窗户纸
+  function renderS05(t, p) {
+    drawNightBackdrop(t, 'posterLight');
+    ctx.save();
+    ctx.fillStyle = paperGrainPattern;
+    ctx.fillRect(0, 0, W, H);
+
+    // 酒红色斜切大色块
+    ctx.fillStyle = PAL.wine;
+    ctx.beginPath();
+    ctx.moveTo(0, 160); ctx.lineTo(W, 250);
+    ctx.lineTo(W, 740); ctx.lineTo(0, 640);
+    ctx.closePath();
+    ctx.fill();
+
+    // 反色巨型海报大字
+    const pop = easeOutBack(mapRange(p, 0, 0.25));
+    ctx.save();
+    ctx.translate(W / 2, 430);
+    ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `900 132px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('损失厌恶', 0, 18);
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText('LOSS AVERSION · 失去的痛感 × 2.5 倍', 0, 104);
+    ctx.restore();
+
+    // 损失厌恶曲线实体图卡
+    drawDropOffsetCard(110, 780, 860, 620, 28, '#17151C', PAL.ink, 16);
+    // 坐标轴
+    ctx.strokeStyle = 'rgba(242,232,217,0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(190, 1070); ctx.lineTo(890, 1070);
+    ctx.moveTo(540, 840); ctx.lineTo(540, 1340);
+    ctx.stroke();
+
+    // 右侧得到快乐：平缓上升
+    const curveP = easeOutCubic(mapRange(p, 0.18, 0.65));
+    ctx.strokeStyle = PAL.wxGreen;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(540, 1070);
+    for (let dx = 0; dx <= 310 * curveP; dx += 10) {
+      const dy = Math.pow(dx / 310, 0.65) * 130;
+      ctx.lineTo(540 + dx, 1070 - dy);
+    }
+    ctx.stroke();
+
+    // 左侧失去痛感：陡峭暴跌
+    ctx.strokeStyle = PAL.wineBright;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(540, 1070);
+    for (let dx = 0; dx <= 310 * curveP; dx += 10) {
+      const dy = Math.pow(dx / 310, 0.85) * 260;
+      ctx.lineTo(540 - dx, 1070 + dy);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.wxGreen;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('表白成功的快乐 +1', 880, 910);
+
+    ctx.fillStyle = PAL.wineBright;
+    ctx.textAlign = 'left';
+    ctx.fillText('连朋友都做不成的痛 -2.5', 180, 1345);
+
+    // 窗户纸裂纹动画
+    const crackP = easeOutCubic(mapRange(p, 0.55, 0.92));
+    if (crackP > 0.01) {
+      ctx.strokeStyle = PAL.amber;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(540, 1070);
+      ctx.lineTo(540 - 70 * crackP, 990);
+      ctx.lineTo(540 - 20 * crackP, 920);
+      ctx.moveTo(540, 1070);
+      ctx.lineTo(540 + 85 * crackP, 1140);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // S06: 微交互特写 - 朋友圈暗喻 + 黑胶音乐分享
+  function renderS06(t, p) {
+    drawNightBackdrop(t);
+
+    // 卡片1：朋友圈试探卡片
+    const c1 = easeOutBack(mapRange(p, 0.05, 0.35));
+    ctx.save();
+    ctx.translate(540, 520);
+    ctx.scale(0.88 + 0.12 * c1, 0.88 + 0.12 * c1);
+    drawDropOffsetCard(-410, -240, 820, 440, 28, '#222029', 'rgba(245,166,35,0.4)', 14);
+    // 头像
+    roundRect(ctx, -366, -196, 86, 86, 18);
+    ctx.fillStyle = PAL.amber;
+    ctx.fill();
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Ta', -323, -140);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText('刚刚 · 仅两人可见？', -252, -158);
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `600 38px ${FONT}`;
+    ctx.fillText('“今晚的月色真温柔，', -252, -74);
+    ctx.fillText('想发给一个刚刚好的人看。”', -252, -20);
+
+    // 点赞红心脉冲
+    const likePulse = 1 + Math.sin(t * 7) * 0.12;
+    ctx.save();
+    ctx.translate(310, 120);
+    ctx.scale(likePulse, likePulse);
+    drawHeart(0, 0, 34, PAL.wineBright);
+    ctx.restore();
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `600 26px ${FONT}`;
+    ctx.fillText('等一个秒赞…', -252, 125);
+    ctx.restore();
+
+    // 卡片2：黑胶音乐分享播放器
+    const c2 = easeOutBack(mapRange(p, 0.32, 0.62));
+    ctx.save();
+    ctx.translate(540, 1120);
+    ctx.scale(0.88 + 0.12 * c2, 0.88 + 0.12 * c2);
+    drawDropOffsetCard(-410, -240, 820, 480, 30, '#1D1821', 'rgba(242,232,217,0.22)', 16);
+
+    // 旋转黑胶唱片
+    ctx.save();
+    ctx.translate(-200, 0);
+    ctx.rotate(t * 1.4);
+    ctx.fillStyle = '#0B0A0D';
+    ctx.beginPath();
+    ctx.arc(0, 0, 155, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(242,232,217,0.16)';
+    ctx.lineWidth = 3;
+    for (let r = 68; r <= 135; r += 20) {
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = PAL.wine;
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PAL.cream;
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 歌曲文字与进度条
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('分享单曲《暗恋自白》', -6, -78);
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `600 28px ${FONT}`;
+    ctx.fillText('歌词：其实我每天都在想你', -6, -16);
+
+    // 进度条
+    roundRect(ctx, -6, 60, 356, 12, 6);
+    ctx.fillStyle = '#342E3B';
+    ctx.fill();
+    roundRect(ctx, -6, 60, 356 * clamp(p, 0.1, 0.95), 12, 6);
+    ctx.fillStyle = PAL.amber;
+    ctx.fill();
+
+    // 慌乱跳动提示
+    ctx.fillStyle = PAL.wineBright;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText('表面装淡定 · 手心已出汗', -6, 146);
+    ctx.restore();
+  }
+
+  // S07: 斜切分屏 - 甜味多巴胺糖果 vs 90天后苦涩浓缩
+  function renderS07(t, p) {
+    drawNightBackdrop(t);
+
+    // 左上暖琥珀区（0-90天甜味）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(W, 0);
+    ctx.lineTo(W, 740); ctx.lineTo(0, 980);
+    ctx.closePath();
+    ctx.fillStyle = '#2B1F16';
+    ctx.fill();
+    ctx.clip();
+
+    drawSoftGlow(360, 440, 450, 245, 166, 35, 0.28);
+    // 多巴胺糖果球（固定伪随机位置）
+    const rng = createRNG(7701);
+    for (let i = 0; i < 18; i++) {
+      const cx = 140 + rng() * 800;
+      const cy = 240 + rng() * 520 - Math.sin(t * 2 + i) * 18;
+      const rr = 22 + rng() * 26;
+      ctx.fillStyle = i % 3 === 0 ? PAL.amber : (i % 3 === 1 ? '#FF8A65' : PAL.amberLight);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(cx - rr * 0.3, cy - rr * 0.3, rr * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `900 58px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('DAY 1 - 90', 96, 310);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 40px ${FONT}`;
+    ctx.fillText('多巴胺糖果 · 微醺上头', 96, 382);
+    ctx.restore();
+
+    // 右下暗冷区（90天后苦涩）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 980); ctx.lineTo(W, 740);
+    ctx.lineTo(W, H); ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = '#121016';
+    ctx.fill();
+    ctx.clip();
+
+    // 暗黑沙漏与苦涩液滴
+    const dropY = 1040 + (p * 320) % 240;
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(640, 860); ctx.lineTo(880, 860);
+    ctx.lineTo(760, 1050); ctx.lineTo(880, 1240);
+    ctx.lineTo(640, 1240); ctx.lineTo(760, 1050);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 向下滴落的深红苦滴
+    ctx.fillStyle = PAL.wineBright;
+    ctx.beginPath();
+    ctx.arc(760, dropY, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PAL.wineBright;
+    ctx.font = `900 58px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('DAY 90+', 110, 1140);
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `700 40px ${FONT}`;
+    ctx.fillText('糖分蒸发 · 熬成苦涩', 110, 1212);
+    ctx.restore();
+
+    // 斜切分界线与刻度徽章
+    ctx.save();
+    ctx.strokeStyle = PAL.amber;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(0, 980); ctx.lineTo(W, 740);
+    ctx.stroke();
+    drawDropOffsetCard(330, 810, 420, 90, 45, PAL.wine, PAL.amberLight, 10);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('90 天保鲜临界线', W / 2, 868);
+    ctx.restore();
+  }
+
+  // S08: 体积感实体插画 - 胶片卷轴褪色与卷帘“窗口期”关闭
+  function renderS08(t, p) {
+    drawNightBackdrop(t);
+
+    // 胶片卷轴空转褪色
+    const rollRot = t * 1.1;
+    ctx.save();
+    ctx.translate(290, 430);
+    ctx.rotate(rollRot);
+    ctx.fillStyle = '#26222B';
+    ctx.beginPath(); ctx.arc(0, 0, 125, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = PAL.slate; ctx.lineWidth = 6; ctx.stroke();
+    for (let a = 0; a < 5; a++) {
+      ctx.rotate((Math.PI * 2) / 5);
+      ctx.fillStyle = '#121015';
+      ctx.beginPath(); ctx.arc(0, -68, 24, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 胶片长条延伸向右，气泡越来越冷淡
+    drawDropOffsetCard(430, 310, 520, 240, 16, '#1E1B24', '#4A4352', 12);
+    const coldMsgs = ['嗯嗯', '哦好', '刚忙完', '先睡了'];
+    coldMsgs.forEach((m, i) => {
+      const mx = 465 + i * 116;
+      const alpha = clamp(1 - p * 0.45 - i * 0.12, 0.28, 1);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      roundRect(ctx, mx, 390, 98, 66, 14);
+      ctx.fillStyle = '#2E2B36';
+      ctx.fill();
+      ctx.fillStyle = PAL.creamDim;
+      ctx.font = `600 24px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(m, mx + 49, 432);
+      ctx.restore();
+    });
+
+    // 实体复古卷帘门“窗口期”缓缓落下
+    const shutterClose = easeInOutCubic(mapRange(p, 0.15, 0.82));
+    drawDropOffsetCard(140, 690, 800, 740, 28, '#1A171F', PAL.amberDeep, 16);
+    // 门内暖光正在变暗
+    ctx.save();
+    roundRect(ctx, 174, 724, 732, 672, 20);
+    ctx.clip();
+    drawSoftGlow(540, 1180, 420, 245, 166, 35, 0.32 * (1 - shutterClose));
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `700 44px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('曾为你亮着的灯', W / 2, 1160);
+
+    // 金属卷帘片逐层降下
+    const shutterH = 672 * clamp(0.18 + shutterClose * 0.78, 0, 0.96);
+    ctx.fillStyle = '#27232E';
+    ctx.fillRect(174, 724, 732, shutterH);
+    ctx.strokeStyle = 'rgba(242,232,217,0.12)';
+    ctx.lineWidth = 3;
+    for (let sy = 760; sy < 724 + shutterH; sy += 46) {
+      ctx.beginPath(); ctx.moveTo(174, sy); ctx.lineTo(906, sy); ctx.stroke();
+    }
+    // 卷帘底栏标牌
+    ctx.fillStyle = PAL.wine;
+    ctx.fillRect(174, 724 + shutterH - 76, 732, 76);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.fillText(`心动窗口期 · ${shutterClose > 0.8 ? '已关闭' : '倒计时关闭中'}`, W / 2, 724 + shutterH - 26);
+    ctx.restore();
+  }
+
+  // S09: 倾斜手账卡片 - 划掉冲动表白，圈出具体邀约与电影奶茶
+  function renderS09(t, p) {
+    drawNightBackdrop(t);
+    const rot = 0.03;
+    drawDiaryCard(110, 230, 860, 1230, rot, '破局指南 · STEP 01');
+
+    ctx.save();
+    ctx.translate(540, 845);
+    ctx.rotate(rot);
+    ctx.translate(-540, -845);
+
+    // 划掉“硬着头皮表白”
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `700 48px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('✕ 硬着头皮突然表白', 235, 425);
+    const strikeW = easeOutCubic(mapRange(p, 0.08, 0.34)) * 490;
+    ctx.strokeStyle = PAL.wineBright;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(225, 412); ctx.lineTo(225 + strikeW, 412);
+    ctx.stroke();
+
+    // 圈出“具体邀约”
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 54px ${FONT}`;
+    ctx.fillText('✓ 换成一次具体邀约', 235, 555);
+    const circleP = easeOutCubic(mapRange(p, 0.26, 0.56));
+    if (circleP > 0.01) {
+      ctx.strokeStyle = PAL.amberDeep;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(505, 538, 285, 56, -0.02, 0, Math.PI * 2 * circleP);
+      ctx.stroke();
+    }
+
+    // 左侧拍立得：深夜电影院
+    const cardA = easeOutBack(mapRange(p, 0.42, 0.70));
+    if (cardA > 0.01) {
+      ctx.save();
+      ctx.translate(345, 960);
+      ctx.rotate(-0.07);
+      ctx.scale(cardA, cardA);
+      drawDropOffsetCard(-170, -200, 340, 410, 14, '#FFFFFF', '#D0C2AE', 12);
+      ctx.fillStyle = '#1E1B24';
+      ctx.fillRect(-144, -172, 288, 250);
+      // 电影银幕光束
+      ctx.fillStyle = PAL.amber;
+      ctx.fillRect(-100, -135, 200, 120);
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `700 32px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('21:30 深夜场', 0, -64);
+      ctx.fillText('一起看场电影', 0, 152);
+      ctx.restore();
+    }
+
+    // 右侧立体手绘：热奶茶杯与升腾热气
+    const teaA = easeOutBack(mapRange(p, 0.54, 0.84));
+    if (teaA > 0.01) {
+      ctx.save();
+      ctx.translate(740, 1000);
+      ctx.scale(teaA, teaA);
+      // 升腾热气
+      ctx.strokeStyle = 'rgba(184, 106, 20, 0.65)';
+      ctx.lineWidth = 6;
+      for (let s = -1; s <= 1; s++) {
+        ctx.beginPath();
+        const wave = Math.sin(t * 4 + s) * 12;
+        ctx.moveTo(s * 34, -135);
+        ctx.quadraticCurveTo(s * 34 + wave, -185, s * 34 - wave, -235);
+        ctx.stroke();
+      }
+      // 奶茶杯身
+      ctx.fillStyle = '#D99B52';
+      ctx.beginPath();
+      ctx.moveTo(-88, -100); ctx.lineTo(88, -100);
+      ctx.lineTo(66, 120); ctx.lineTo(-66, 120);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#5B3A24';
+      roundRect(ctx, -96, -124, 192, 32, 12);
+      ctx.fill();
+      // 吸管
+      ctx.fillStyle = PAL.wine;
+      ctx.fillRect(16, -195, 16, 75);
+      // 杯套标签
+      ctx.fillStyle = PAL.cream;
+      roundRect(ctx, -64, -30, 128, 70, 10);
+      ctx.fill();
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `700 28px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('三分糖', 0, 15);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // S10: 微交互特写 - 邀约秒回与实体电影票弹出
+  function renderS10(t, p) {
+    drawNightBackdrop(t);
+    const phoneX = 140, phoneY = 230, phoneW = 800, phoneH = 1260;
+    drawPhoneFrame(phoneX, phoneY, phoneW, phoneH, '那个想见的人', '在线');
+
+    // 气泡1：发出具体邀约
+    const b1 = easeOutBack(mapRange(p, 0.04, 0.22));
+    if (b1 > 0.01) {
+      drawChatBubble(phoneX + phoneW - 64, 430, '周六晚去看那部电影吗？', true, b1, b1);
+    }
+    // 气泡2：对方秒回并主动约下一次
+    const b2 = easeOutBack(mapRange(p, 0.24, 0.44));
+    if (b2 > 0.01) {
+      drawChatBubble(phoneX + 64, 545, '好啊！我刚想约你呢', false, b2, b2);
+    }
+    const b3 = easeOutBack(mapRange(p, 0.38, 0.56));
+    if (b3 > 0.01) {
+      drawChatBubble(phoneX + 64, 650, '看完再去吃那家日料？', false, b3, b3);
+    }
+
+    // 实体复古双人电影票根从底部弹出
+    const ticketPop = easeOutBack(mapRange(p, 0.48, 0.78));
+    if (ticketPop > 0.01) {
+      ctx.save();
+      const ty = lerp(1360, 880, ticketPop);
+      ctx.translate(W / 2, ty + 140);
+      ctx.rotate(-0.03);
+      drawDropOffsetCard(-330, -140, 660, 280, 22, PAL.amberLight, PAL.amberDeep, 16);
+      // 票根齿孔分割线
+      ctx.strokeStyle = PAL.wine;
+      ctx.setLineDash([12, 10]);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(140, -125); ctx.lineTo(140, 125);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `900 44px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillText('双人电影票 · 07排 08/09座', -290, -40);
+      ctx.fillStyle = PAL.wine;
+      ctx.font = `700 32px ${FONT}`;
+      ctx.fillText('答案早已写在次次赴约里 ✓', -290, 32);
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `600 24px ${FONT}`;
+      ctx.fillText('ADMIT TWO · 周六 20:00', -290, 92);
+
+      // 右侧副券印章
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PAL.wine;
+      ctx.font = `900 34px ${FONT}`;
+      ctx.fillText('双向', 235, -10);
+      ctx.fillText('奔赴', 235, 38);
+      ctx.restore();
+    }
+
+    // 日历对勾条
+    const chk = easeOutCubic(mapRange(p, 0.72, 0.94));
+    if (chk > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = chk;
+      drawDropOffsetCard(210, 1270, 660, 118, 22, '#24212B', PAL.wxGreen, 10);
+      ctx.fillStyle = PAL.wxGreen;
+      ctx.font = `700 36px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('✓ 赴约  ✓ 主动回约  ✓ 就差盖章', W / 2, 1342);
+      ctx.restore();
+    }
+  }
+
+  // S11: 反色海报大字 - 推开金色光门，先迈出一步
+  function renderS11(t, p) {
+    drawNightBackdrop(t, 'posterLight');
+    ctx.save();
+    ctx.fillStyle = paperGrainPattern;
+    ctx.fillRect(0, 0, W, H);
+
+    // 顶部大字海报排版
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 106px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('先迈出一步', W / 2, 340);
+    ctx.fillStyle = PAL.wine;
+    ctx.font = `700 36px ${FONT}`;
+    ctx.fillText('THE COURAGE TO STEP FORWARD', W / 2, 412);
+
+    // 实体门框与推开的金色光束
+    const openP = easeInOutCubic(mapRange(p, 0.08, 0.75));
+    const doorX = 280, doorY = 510, doorW = 520, doorH = 880;
+    // 门内金色光芒
+    ctx.fillStyle = '#1D181C';
+    roundRect(ctx, doorX, doorY, doorW, doorH, 16);
+    ctx.fill();
+
+    ctx.save();
+    roundRect(ctx, doorX, doorY, doorW, doorH, 16);
+    ctx.clip();
+    const beamW = doorW * openP;
+    const g = ctx.createLinearGradient(doorX, doorY, doorX + doorW, doorY + doorH);
+    g.addColorStop(0, '#FFD88A');
+    g.addColorStop(0.6, '#F5A623');
+    g.addColorStop(1, '#B85D19');
+    ctx.fillStyle = g;
+    ctx.fillRect(doorX, doorY, beamW + 40, doorH);
+
+    // 门板透视旋转效果
+    const panelW = doorW * (1 - openP * 0.72);
+    ctx.fillStyle = '#2B242B';
+    ctx.fillRect(doorX + beamW, doorY, panelW, doorH);
+    // 门把手
+    ctx.fillStyle = PAL.amber;
+    ctx.beginPath();
+    ctx.arc(doorX + beamW + 34, doorY + doorH * 0.52, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 金色光门里走出的脚印/剪影心形
+    if (openP > 0.35) {
+      const a = mapRange(openP, 0.35, 0.85);
+      ctx.globalAlpha = a;
+      drawHeart(doorX + 200, doorY + 410, 68, PAL.wine);
+      ctx.fillStyle = PAL.ink;
+      ctx.font = `700 38px ${FONT}`;
+      ctx.fillText('至少不留遗憾', doorX + 200, doorY + 555);
+    }
+    ctx.restore();
+
+    // 门框金边
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 10;
+    roundRect(ctx, doorX, doorY, doorW, doorH, 16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // S12: 体积感实体插画 + 盖章收尾 - 双屏同时点亮 + 火漆印章落定
+  function renderS12(t, p) {
+    drawNightBackdrop(t);
+    drawSoftGlow(540, 740, 620, 245, 166, 35, 0.16);
+
+    // 左侧手机（我） & 右侧手机（Ta）并排点亮
+    const sendP = easeOutCubic(mapRange(p, 0.05, 0.45));
+    const replyP = easeOutBack(mapRange(p, 0.36, 0.62));
+
+    // 左机
+    drawDropOffsetCard(95, 340, 420, 820, 44, '#18161E', PAL.amber, 16);
+    ctx.save();
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `600 26px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('23:59 · 你的屏幕', 305, 420);
+    if (sendP > 0.1) {
+      drawChatBubble(470, 560, '我其实一直很喜欢你', true, sendP, 0.92 + 0.08 * sendP);
+    }
+    if (replyP > 0.05) {
+      drawChatBubble(140, 700, '我也等这句话好久了', false, replyP, replyP);
+    }
+    ctx.restore();
+
+    // 右机
+    drawDropOffsetCard(565, 340, 420, 820, 44, '#18161E', PAL.wxGreen, 16);
+    ctx.save();
+    ctx.fillStyle = PAL.creamDim;
+    ctx.font = `600 26px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('23:59 · Ta 的屏幕', 775, 420);
+    if (sendP > 0.1) {
+      drawChatBubble(610, 560, '我其实一直很喜欢你', false, sendP, 0.92 + 0.08 * sendP);
+    }
+    if (replyP > 0.05) {
+      drawChatBubble(940, 700, '我也等这句话好久了', true, replyP, replyP);
+    }
+    ctx.restore();
+
+    // 中央金色连线脉冲
+    if (sendP > 0.3) {
+      ctx.save();
+      ctx.strokeStyle = PAL.amber;
+      ctx.lineWidth = 5;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(495, 595); ctx.lineTo(585, 595);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 86.5s - 90.0s 纯音乐火漆印章落定收尾 (p >= 0.53 对应 ~86.5s)
+    const stampP = easeOutBack(mapRange(p, 0.54, 0.78));
+    if (stampP > 0.01) {
+      ctx.save();
+      const sc = lerp(1.75, 1.0, stampP);
+      ctx.translate(W / 2, 1320);
+      ctx.scale(sc, sc);
+      ctx.rotate(-0.08);
+      // 暗酒红蜡封外缘
+      ctx.fillStyle = '#59141F';
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const r = 136 + (i % 2 === 0 ? 8 : -4);
+        const px = Math.cos(ang) * r, py = Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // 内圈烫金环
+      ctx.fillStyle = PAL.wine;
+      ctx.beginPath(); ctx.arc(0, 0, 114, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = PAL.amberLight;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, 98, 0, Math.PI * 2); ctx.stroke();
+
+      drawHeart(0, -30, 26, PAL.amberLight);
+      ctx.fillStyle = PAL.cream;
+      ctx.font = `900 38px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('心动落定', 0, 36);
+      ctx.fillStyle = PAL.amberLight;
+      ctx.font = `600 20px ${FONT}`;
+      ctx.fillText('NO MORE WAITING', 0, 72);
+      ctx.restore();
+    }
+  }
+
+  // ==================== 6. 转场效果合成 ====================
+  function renderSceneAt(t) {
+    let idx = SCENES.length - 1;
+    for (let i = 0; i < SCENES.length; i++) {
+      if (t >= SCENES[i].start && t < SCENES[i].end) {
+        idx = i;
+        break;
+      }
+    }
+    const cur = SCENES[idx];
+    const p = clamp((t - cur.start) / (cur.end - cur.start), 0, 1);
+
+    // 转场窗：每个分镜前 0.42 秒叠加 3 种转场之一
+    const transDur = 0.42;
+    const inTrans = idx > 0 && (t - cur.start) < transDur;
+    const tp = inTrans ? clamp((t - cur.start) / transDur, 0, 1) : 1;
+
+    if (!inTrans) {
+      cur.fn(t, p);
+    } else if (cur.trans === 'diag') {
+      // 斜向色块横扫
+      cur.fn(t, p);
+      ctx.save();
+      const prog = easeInOutCubic(tp);
+      const xOff = lerp(-W * 0.25, W * 1.25, prog);
+      ctx.fillStyle = idx % 2 === 0 ? PAL.amber : PAL.wine;
+      ctx.beginPath();
+      ctx.moveTo(xOff, 0); ctx.lineTo(xOff + 420, 0);
+      ctx.lineTo(xOff + 140, H); ctx.lineTo(xOff - 280, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (cur.trans === 'push') {
+      // 卡片推入
+      const prev = SCENES[idx - 1];
+      prev.fn(cur.start, 1);
+      ctx.save();
+      const slideX = lerp(W, 0, easeOutCubic(tp));
+      ctx.translate(slideX, 0);
+      cur.fn(t, p);
+      ctx.restore();
+    } else if (cur.trans === 'zoom') {
+      // 缩放穿越
+      cur.fn(t, p);
+      ctx.save();
+      const zAlpha = 1 - easeOutCubic(tp);
+      ctx.globalAlpha = zAlpha * 0.45;
+      ctx.fillStyle = '#0B0A0D';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else {
+      // 闪白切入
+      cur.fn(t, p);
+      ctx.save();
+      ctx.globalAlpha = (1 - easeOutCubic(tp)) * 0.72;
+      ctx.fillStyle = '#FFF6E8';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // 胶片颗粒叠加 + 顶部 HUD + 底部 Tagline 字幕
+    ctx.save();
+    ctx.fillStyle = filmGrainPattern;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    drawFilmHUD(t, idx, cur.title);
+    drawSubtitle(t);
+  }
+
+  // ==================== 7. 音频引擎：BGM + 画面对齐 Foley + Math.tanh 软限幅 ====================
+  function generateTrackPCM(sampleRate = 44100) {
+    const totalSamples = Math.floor(DURATION * sampleRate);
+    const out = new Float32Array(totalSamples);
+    const rng = createRNG(884812);
+
+    // 温暖深夜 Lo-Fi 电钢和弦进行: Cmaj7 - Am7 - Fmaj7 - G6 (80 BPM, 每拍0.75s, 每小节3.0s)
+    const chords = [
+      [261.63, 329.63, 392.00, 493.88], // Cmaj7
+      [220.00, 261.63, 329.63, 392.00], // Am7
+      [174.61, 220.00, 261.63, 329.63], // Fmaj7
+      [196.00, 246.94, 293.66, 329.63]  // G6
+    ];
+    const bassNotes = [130.81, 110.00, 87.31, 98.00];
+
+    // 预生成拟音脉冲表 [timeSec, type, amp]
+    const foleys = [
+      [1.1, 'pop', 0.35], [2.3, 'pop', 0.32], [3.6, 'pop', 0.32], [5.0, 'pop', 0.38],
+      [8.4, 'key', 0.25], [8.7, 'key', 0.22], [9.0, 'key', 0.25], [9.3, 'key', 0.22],
+      [10.9, 'key', 0.28], [11.3, 'key', 0.28], [11.7, 'key', 0.28],
+      [16.2, 'heart', 0.55], [16.5, 'heart', 0.38], [18.4, 'heart', 0.55], [18.7, 'heart', 0.38],
+      [23.2, 'chime', 0.32], [27.5, 'key', 0.3],
+      [30.2, 'thud', 0.5], [35.5, 'crack', 0.35],
+      [38.3, 'chime', 0.35], [42.0, 'pop', 0.35],
+      [46.3, 'chime', 0.38], [51.0, 'thud', 0.35],
+      [54.3, 'key', 0.28], [58.0, 'thud', 0.32],
+      [61.3, 'chime', 0.34], [65.2, 'pop', 0.32],
+      [68.4, 'pop', 0.38], [70.2, 'chime', 0.42], [72.8, 'chime', 0.36],
+      [75.8, 'chime', 0.42], [79.2, 'chime', 0.40],
+      [83.2, 'pop', 0.45], [84.6, 'chime', 0.48], [86.8, 'seal', 0.65]
+    ];
+
+    // 逐样本合成主 BGM
+    const barLen = 3.0;
+    const beatLen = 0.75;
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      const barIdx = Math.floor(t / barLen) % 4;
+      const barPos = (t % barLen) / barLen;
+      const beatPos = (t % beatLen) / beatLen;
+      const beatIdx = Math.floor(t / beatLen) % 4;
+
+      // 电钢温暖和弦
+      const chord = chords[barIdx];
+      const chordEnv = Math.exp(-barPos * 2.4) * Math.min(1, barPos * 40);
+      let pad = 0;
+      for (let k = 0; k < 4; k++) {
+        const f = chord[k];
+        pad += Math.sin(2 * Math.PI * f * t) * 0.14 + Math.sin(2 * Math.PI * f * 2 * t) * 0.03 * Math.exp(-barPos * 5);
+      }
+      pad *= chordEnv;
+
+      // 柔和 Bass
+      const bassEnv = Math.exp(-beatPos * 3.5) * (beatIdx === 0 || beatIdx === 2 ? 1 : 0.4);
+      const bass = Math.sin(2 * Math.PI * bassNotes[barIdx] * t) * 0.22 * bassEnv;
+
+      // 柔和底鼓 & 沙锤军鼓
+      let drum = 0;
+      if (beatIdx === 0 || beatIdx === 2) {
+        const kt = t % beatLen;
+        if (kt < 0.18) {
+          drum += Math.sin(2 * Math.PI * (110 * Math.exp(-kt * 26) + 42) * kt) * Math.exp(-kt * 18) * 0.26;
+        }
+      } else {
+        const st = t % beatLen;
+        if (st < 0.09) {
+          drum += (rng() * 2 - 1) * Math.exp(-st * 45) * 0.085;
+        }
+      }
+
+      // 胶片底噪微沙沙声
+      const vinyl = (rng() * 2 - 1) * 0.008;
+
+      // 结尾 87.5s-90s 柔和淡出
+      const masterFade = t > 87.5 ? clamp((90.0 - t) / 2.5, 0, 1) : Math.min(1, t / 0.5);
+      out[i] = (pad + bass + drum + vinyl) * masterFade;
+    }
+
+    // 叠加画面同步 Foley 拟音
+    for (let fIdx = 0; fIdx < foleys.length; fIdx++) {
+      const [ft, type, amp] = foleys[fIdx];
+      const startSample = Math.floor(ft * sampleRate);
+      const dur = type === 'chime' ? 0.65 : (type === 'seal' || type === 'thud' ? 0.38 : 0.16);
+      const len = Math.floor(dur * sampleRate);
+      for (let j = 0; j < len; j++) {
+        const idx = startSample + j;
+        if (idx >= totalSamples) break;
+        const lt = j / sampleRate;
+        let s = 0;
+        if (type === 'pop') {
+          s = Math.sin(2 * Math.PI * (650 + lt * 1800) * lt) * Math.exp(-lt * 34);
+        } else if (type === 'key') {
+          s = ((rng() * 2 - 1) * 0.6 + Math.sin(2 * Math.PI * 1400 * lt) * 0.4) * Math.exp(-lt * 65);
+        } else if (type === 'heart') {
+          s = Math.sin(2 * Math.PI * (62 * Math.exp(-lt * 10) + 38) * lt) * Math.exp(-lt * 18);
+        } else if (type === 'chime') {
+          s = (Math.sin(2 * Math.PI * 880 * lt) * 0.6 + Math.sin(2 * Math.PI * 1318.5 * lt) * 0.4) * Math.exp(-lt * 5.2);
+        } else if (type === 'thud' || type === 'seal') {
+          s = Math.sin(2 * Math.PI * (95 * Math.exp(-lt * 14) + 45) * lt) * Math.exp(-lt * 12) + (rng() * 2 - 1) * Math.exp(-lt * 40) * 0.25;
+        } else if (type === 'crack') {
+          s = (rng() * 2 - 1) * Math.exp(-lt * 35);
+        }
+        out[idx] += s * amp;
+      }
+    }
+
+    // 结尾统一 Math.tanh 软限幅
+    for (let i = 0; i < totalSamples; i++) {
+      out[i] = Math.tanh(out[i] * 0.92);
+    }
+    return out;
+  }
+
+  // ==================== 8. 播放控制与导出接口 ====================
+  let currentTime = 0;
+  let isPlaying = false;
+  let isMuted = false;
+  let lastRafTs = 0;
+
+  let audioCtx = null;
+  let audioBuffer = null;
+  let audioSource = null;
+  let gainNode = null;
+  let audioStartOffset = 0;
+  let audioStartCtxTime = 0;
+
+  const playBtn = document.getElementById('playBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const scrubber = document.getElementById('scrubber');
+  const timeText = document.getElementById('timeText');
+  const startOverlay = document.getElementById('startOverlay');
+  const controls = document.getElementById('controls');
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateHUD() {
+    scrubber.value = currentTime.toFixed(2);
+    timeText.textContent = `${formatMMSS(currentTime)} / 01:30`;
+    playBtn.textContent = isPlaying ? '暂停' : '播放';
+    muteBtn.textContent = isMuted ? '取消静音' : '静音';
+  }
+
+  function ensureAudioReady() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = isMuted ? 0 : 0.88;
+      gainNode.connect(audioCtx.destination);
+      const pcm = generateTrackPCM(audioCtx.sampleRate);
+      audioBuffer = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);
+      audioBuffer.copyToChannel(pcm, 0);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function stopAudioNode() {
+    if (audioSource) {
+      try { audioSource.stop(); } catch (_) {}
+      audioSource.disconnect();
+      audioSource = null;
+    }
+  }
+
+  function startAudioFrom(offsetSec) {
+    ensureAudioReady();
+    stopAudioNode();
+    audioSource = audioCtx.createBufferSource();
+    audioSource.buffer = audioBuffer;
+    audioSource.connect(gainNode);
+    audioStartOffset = clamp(offsetSec, 0, DURATION - 0.02);
+    audioStartCtxTime = audioCtx.currentTime;
+    audioSource.start(0, audioStartOffset);
+  }
+
+  function play() {
+    if (currentTime >= DURATION) currentTime = 0;
+    startOverlay.classList.add('hidden');
+    isPlaying = true;
+    startAudioFrom(currentTime);
+    lastRafTs = performance.now();
+    updateHUD();
+  }
+
+  function pause() {
+    isPlaying = false;
+    stopAudioNode();
+    updateHUD();
+  }
+
+  function seekTo(t) {
+    currentTime = clamp(Number(t) || 0, 0, DURATION);
+    renderSceneAt(currentTime);
+    updateHUD();
+    if (isPlaying) {
+      startAudioFrom(currentTime);
+    }
+  }
+
+  function tick(now) {
+    if (isPlaying) {
+      if (audioCtx && audioSource) {
+        currentTime = audioStartOffset + (audioCtx.currentTime - audioStartCtxTime);
+      } else {
+        currentTime += (now - lastRafTs) / 1000;
+      }
+      if (currentTime >= DURATION) {
+        currentTime = DURATION;
+        renderSceneAt(DURATION);
+        pause();
+      } else {
+        renderSceneAt(currentTime);
+        updateHUD();
+      }
+    }
+    lastRafTs = now;
+    requestAnimationFrame(tick);
+  }
+
+  startOverlay.addEventListener('click', () => play());
+  playBtn.addEventListener('click', () => (isPlaying ? pause() : play()));
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (gainNode) gainNode.gain.value = isMuted ? 0 : 0.88;
+    updateHUD();
+  });
+  scrubber.addEventListener('input', e => seekTo(parseFloat(e.target.value)));
+
+  // ==================== 9. 强制暴露全局导出接口 ====================
+  window.__duration = DURATION;
+  window.__seekTo = t => {
+    pause();
+    currentTime = clamp(Number(t) || 0, 0, DURATION);
+    renderSceneAt(currentTime);
+    updateHUD();
+    return canvas;
+  };
+  window.__getCanvas = () => canvas;
+  window.__setExportMode = enabled => {
+    if (enabled) {
+      controls.classList.add('hidden');
+      startOverlay.classList.add('hidden');
+    } else {
+      controls.classList.remove('hidden');
+    }
+  };
+  window.__renderAudio = (sampleRate = 44100) => generateTrackPCM(sampleRate);
+
+  // 首帧渲染与启动循环
+  renderSceneAt(0);
+  updateHUD();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>为什么你明明越想睡着，大脑却越清醒？｜Vibe Video Pro</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #0B0F19;
+    overflow: hidden;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stageWrap {
+    position: relative;
+    height: 100vh;
+    width: calc(100vh * 9 / 16);
+    max-width: 100vw;
+    max-height: calc(100vw * 16 / 9);
+    box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+    overflow: hidden;
+    background: #F1F3F6;
+  }
+  canvas#stage {
+    width: 100%; height: 100%; display: block;
+  }
+  #startOverlay {
+    position: absolute; inset: 0;
+    background: rgba(19, 24, 38, 0.72);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 20; padding: 32px; text-align: center;
+    transition: opacity 0.35s ease;
+  }
+  #startOverlay.hidden { opacity: 0; pointer-events: none; }
+  .start-card {
+    background: #FFFFFF;
+    border: 3px solid #131826;
+    border-radius: 24px;
+    padding: 36px 28px;
+    box-shadow: 10px 12px 0 #131826;
+    max-width: 340px; width: 92%;
+  }
+  .badge {
+    display: inline-block;
+    background: #FF5A36; color: #FFFFFF;
+    font-size: 12px; font-weight: 800; letter-spacing: 1px;
+    padding: 5px 12px; border-radius: 99px;
+    border: 2px solid #131826;
+    margin-bottom: 14px;
+  }
+  .start-card h1 {
+    font-size: 20px; line-height: 1.4; color: #131826;
+    margin-bottom: 10px; font-weight: 900;
+  }
+  .start-card p {
+    font-size: 13px; color: #475569; margin-bottom: 24px; line-height: 1.5;
+  }
+  #btnStart {
+    width: 100%; padding: 14px 20px;
+    background: #2563EB; color: #FFFFFF;
+    border: 3px solid #131826; border-radius: 14px;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+    box-shadow: 4px 5px 0 #131826;
+    transition: transform 0.1s ease;
+  }
+  #btnStart:active { transform: translate(3px, 3px); box-shadow: 1px 2px 0 #131826; }
+
+  #controls {
+    position: absolute; left: 14px; right: 14px; bottom: 14px;
+    background: rgba(19, 24, 38, 0.9);
+    border: 2px solid rgba(255,255,255,0.18);
+    border-radius: 16px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px;
+    z-index: 15; color: #FFFFFF;
+    transition: opacity 0.25s ease;
+  }
+  #controls.hidden { display: none !important; }
+  .ctrl-btn {
+    background: #FF5A36; color: #fff; border: 2px solid #fff;
+    border-radius: 10px; width: 34px; height: 34px;
+    font-size: 14px; font-weight: 900; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .ctrl-btn.sec { background: #334155; }
+  #scrub {
+    flex: 1; accent-color: #FF5A36; cursor: pointer; height: 6px;
+  }
+  #timeLabel {
+    font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    min-width: 78px; text-align: right; color: #E2E8F0;
+  }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+
+  <div id="startOverlay">
+    <div class="start-card">
+      <div class="badge">90S 知识大赏 · SKIN-E</div>
+      <h1>为什么越想睡着<br>大脑却越清醒？</h1>
+      <p>白熊效应 × 皮质醇反跳<br>点击开启全原生音频与动效播放</p>
+      <button id="btnStart">▶ 点击播放有声版</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl-btn" id="btnPlay" title="播放/暂停">▶</button>
+    <input type="range" id="scrub" min="0" max="90" step="0.02" value="0">
+    <span id="timeLabel">00:00 / 01:30</span>
+    <button class="ctrl-btn sec" id="btnMute" title="静音/取消静音">🔊</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== 1. 基础常量与确定性工具 ====================
+  const W = 1080, H = 1920;
+  const DURATION = 90.0;
+  const FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+
+  const PAL = {
+    bg: '#F1F3F6',
+    dark: '#131826',
+    slate: '#334155',
+    muted: '#64748B',
+    white: '#FFFFFF',
+    coral: '#FF5A36',
+    coralDark: '#C83617',
+    coralSoft: '#FFE4DD',
+    blue: '#2563EB',
+    blueDark: '#1E40AF',
+    blueSoft: '#DBEAFE',
+    mint: '#10B981',
+    mintDark: '#047857',
+    mintSoft: '#D1FAE5',
+    amber: '#F59E0B',
+    amberSoft: '#FEF3C7',
+    border: '#131826'
+  };
+
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+  // ==================== 2. 预烘焙 256x256 胶片纸张颗粒 ====================
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256; grainCanvas.height = 256;
+  const gCtx = grainCanvas.getContext('2d');
+  const gImg = gCtx.createImageData(256, 256);
+  const grainRng = createRNG(20261211);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const v = grainRng() > 0.5 ? 255 : 0;
+    const alpha = Math.floor(grainRng() * 18);
+    gImg.data[i] = v; gImg.data[i + 1] = v; gImg.data[i + 2] = v; gImg.data[i + 3] = alpha;
+  }
+  gCtx.putImageData(gImg, 0, 0);
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+
+  // ==================== 3. 分镜定义与台词同步表 ====================
+  const SHOTS = [
+    { id: 1,  start: 0,  end: 6,  tag: '01 · 失眠怪圈',   trans: 'none',  tColor: PAL.coral },
+    { id: 2,  start: 6,  end: 13, tag: '02 · 睡眠努力悖论', trans: 'wipe',  tColor: PAL.coral },
+    { id: 3,  start: 13, end: 21, tag: '03 · 白熊效应',   trans: 'zoom',  tColor: PAL.dark },
+    { id: 4,  start: 21, end: 29, tag: '04 · 监控冲突',   trans: 'push',  tColor: PAL.blue },
+    { id: 5,  start: 29, end: 37, tag: '05 · 睡眠考核',   trans: 'wipe',  tColor: PAL.amber },
+    { id: 6,  start: 37, end: 45, tag: '06 · 皮质醇反跳', trans: 'flash', tColor: PAL.coral },
+    { id: 7,  start: 45, end: 53, tag: '07 · 交感警报',   trans: 'zoom',  tColor: PAL.coral },
+    { id: 8,  start: 53, end: 61, tag: '08 · 条件反射',   trans: 'wipe',  tColor: PAL.dark },
+    { id: 9,  start: 61, end: 69, tag: '09 · 反常意向法', trans: 'push',  tColor: PAL.mint },
+    { id: 10, start: 69, end: 77, tag: '10 · 刺激控制',   trans: 'zoom',  tColor: PAL.blue },
+    { id: 11, start: 77, end: 84, tag: '11 · 清空缓存',   trans: 'push',  tColor: PAL.mint },
+    { id: 12, start: 84, end: 90, tag: '12 · 放下控制',   trans: 'flash', tColor: PAL.mint }
+  ];
+
+  const SUBTITLES = [
+    { t0: 0.2,  t1: 2.1,  text: '凌晨三点，你死死闭着眼睛。' },
+    { t0: 2.1,  t1: 3.8,  text: '心里默念，快点睡着吧！' },
+    { t0: 3.8,  t1: 5.9,  text: '结果大脑越逼越清醒，精神百倍。' },
+    { t0: 6.1,  t1: 8.5,  text: '明明身体累到散架，眼皮直打架。' },
+    { t0: 8.5,  t1: 10.6, text: '可越盯着时钟倒数，越睡不着。' },
+    { t0: 10.6, t1: 12.9, text: '这不是矫情，而是大脑被反锁了。' },
+    { t0: 13.1, t1: 15.2, text: '韦格纳教授做过一个著名实验。' },
+    { t0: 15.2, t1: 17.3, text: '要求大家绝对别想白色北极熊。' },
+    { t0: 17.3, t1: 19.5, text: '结果越压抑，白熊越疯狂弹窗。' },
+    { t0: 19.5, t1: 20.9, text: '这就是白熊效应。' },
+    { t0: 21.1, t1: 23.4, text: '抑制念头时，大脑启动两套系统。' },
+    { t0: 23.4, t1: 24.9, text: '一套负责转移注意。' },
+    { t0: 24.9, t1: 27.1, text: '另一套却像监工，每秒都查岗。' },
+    { t0: 27.1, t1: 28.9, text: '一句睡着了吗，瞬间破功。' },
+    { t0: 29.1, t1: 31.0, text: '睡眠本该是全自动降落。' },
+    { t0: 31.0, t1: 33.3, text: '一旦用力监控，就变成绩效考核。' },
+    { t0: 33.3, t1: 35.1, text: '只要大脑还在给你打分。' },
+    { t0: 35.1, t1: 36.9, text: '意识的大门就绝不下线。' },
+    { t0: 37.1, t1: 39.1, text: '更可怕的反跳，才刚刚开始。' },
+    { t0: 39.1, t1: 41.4, text: '你越焦躁，大脑越误判遇到危险。' },
+    { t0: 41.4, t1: 43.2, text: '肾上腺立刻狂飙皮质醇。' },
+    { t0: 43.2, t1: 44.9, text: '强行把你的清醒度拉满。' },
+    { t0: 45.1, t1: 47.8, text: '原本该下降的体温心率，瞬间回升。' },
+    { t0: 47.8, t1: 50.4, text: '交感神经全面接管，拉响战斗警报。' },
+    { t0: 50.4, t1: 52.9, text: '本该关机的身体，被迫通宵加班。' },
+    { t0: 53.1, t1: 55.8, text: '久而久之，大脑记住了错误条件反射。' },
+    { t0: 55.8, t1: 58.3, text: '原本放松的床铺，变成了失眠战场。' },
+    { t0: 58.3, t1: 60.9, text: '哪怕困到模糊，一沾枕头就自动开机。' },
+    { t0: 61.1, t1: 63.5, text: '想打破死循环，得用反常意向法。' },
+    { t0: 63.5, t1: 66.2, text: '既然越逼越清醒，不如干脆故意不睡。' },
+    { t0: 66.2, t1: 68.9, text: '睁眼平躺发呆，直接取消睡眠考核。' },
+    { t0: 69.1, t1: 71.7, text: '其次，二十分钟没睡着就果断下床。' },
+    { t0: 71.7, t1: 74.4, text: '去暗处翻几页纸质书，别在床上硬熬。' },
+    { t0: 74.4, t1: 76.9, text: '等到困意真正来袭，再重新躺回卧室。' },
+    { t0: 77.1, t1: 79.7, text: '睡前把焦虑写上便签，清空脑内缓存。' },
+    { t0: 79.7, t1: 82.2, text: '配合长呼气告诉神经，警报解除了。' },
+    { t0: 82.2, t1: 83.9, text: '身体就会自然滑入睡眠。' },
+    { t0: 84.1, t1: 86.0, text: '睡眠从来不是靠拼命抢来的。' },
+    { t0: 86.0, t1: 88.2, text: '放下控制，它才会自己敲门。' }
+  ];
+
+  // ==================== 4. 通用绘图组件库（严禁 shadowBlur） ====================
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
+  function drawCard(c, x, y, w, h, opts = {}) {
+    const {
+      fill = PAL.white, stroke = PAL.border, lw = 5, r = 28,
+      sx = 12, sy = 14, shadowColor = PAL.dark, angle = 0
+    } = opts;
+    c.save();
+    if (angle !== 0) {
+      c.translate(x + w / 2, y + h / 2);
+      c.rotate(angle);
+      x = -w / 2; y = -h / 2;
+    }
+    if (sx !== 0 || sy !== 0) {
+      roundRectPath(c, x + sx, y + sy, w, h, r);
+      c.fillStyle = shadowColor;
+      c.fill();
+    }
+    roundRectPath(c, x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+    if (lw > 0) {
+      c.lineWidth = lw;
+      c.strokeStyle = stroke;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function drawPill(c, cx, cy, text, opts = {}) {
+    const {
+      fill = PAL.coral, color = PAL.white, fontSize = 30,
+      px = 32, py = 16, stroke = PAL.border, lw = 4, sx = 6, sy = 7
+    } = opts;
+    c.save();
+    c.font = `900 ${fontSize}px ${FONT}`;
+    const tw = c.measureText(text).width;
+    const w = tw + px * 2, h = fontSize + py * 2;
+    drawCard(c, cx - w / 2, cy - h / 2, w, h, { fill, stroke, lw, r: h / 2, sx, sy });
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, cx, cy + 2);
+    c.restore();
+  }
+
+  function drawGridBg(c, bgColor = PAL.bg, dotColor = 'rgba(19,24,38,0.08)') {
+    c.fillStyle = bgColor;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = dotColor;
+    const step = 48;
+    for (let x = 24; x < W; x += step) {
+      for (let y = 24; y < H; y += step) {
+        c.fillRect(x - 2, y - 2, 4, 4);
+      }
+    }
+  }
+
+  function drawPolarBear(c, cx, cy, s, opts = {}) {
+    const { sweat = false, blink = false, wink = false } = opts;
+    c.save();
+    c.translate(cx, cy);
+    c.scale(s, s);
+    // 身体底盘
+    c.fillStyle = PAL.dark;
+    c.beginPath(); c.arc(10, 12, 95, 0, Math.PI * 2); c.fill();
+    // 耳朵
+    [-58, 58].forEach(ex => {
+      c.fillStyle = PAL.white; c.strokeStyle = PAL.dark; c.lineWidth = 6;
+      c.beginPath(); c.arc(ex, -68, 26, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#CBD5E1';
+      c.beginPath(); c.arc(ex, -68, 13, 0, Math.PI * 2); c.fill();
+    });
+    // 头部
+    c.fillStyle = PAL.white; c.strokeStyle = PAL.dark; c.lineWidth = 6;
+    c.beginPath(); c.arc(0, 0, 92, 0, Math.PI * 2); c.fill(); c.stroke();
+    // 吻部立体凸起
+    c.fillStyle = '#F8FAFC';
+    c.beginPath(); c.ellipse(0, 26, 40, 30, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#E2E8F0'; c.lineWidth = 3; c.stroke();
+    // 鼻子
+    c.fillStyle = PAL.dark;
+    c.beginPath(); c.ellipse(0, 16, 15, 10, 0, 0, Math.PI * 2); c.fill();
+    // 嘴巴
+    c.strokeStyle = PAL.dark; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, 26); c.lineTo(0, 36);
+    c.moveTo(-14, 38); c.quadraticCurveTo(0, 48, 14, 38); c.stroke();
+    // 眼睛
+    [-36, 36].forEach((ex, idx) => {
+      if (blink || (wink && idx === 1)) {
+        c.beginPath(); c.moveTo(ex - 10, -14); c.lineTo(ex + 10, -14); c.stroke();
+      } else {
+        c.fillStyle = PAL.dark;
+        c.beginPath(); c.arc(ex, -14, 9, 0, Math.PI * 2); c.fill();
+        c.fillStyle = PAL.white;
+        c.beginPath(); c.arc(ex - 3, -17, 3, 0, Math.PI * 2); c.fill();
+      }
+    });
+    // 腮红
+    c.fillStyle = 'rgba(255, 90, 54, 0.25)';
+    c.beginPath(); c.arc(-52, 12, 12, 0, Math.PI * 2); c.arc(52, 12, 12, 0, Math.PI * 2); c.fill();
+    if (sweat) {
+      c.fillStyle = PAL.blue;
+      c.beginPath(); c.moveTo(76, -42); c.quadraticCurveTo(92, -16, 76, -8);
+      c.quadraticCurveTo(60, -16, 76, -42); c.fill();
+    }
+    c.restore();
+  }
+
+  function drawBrain(c, cx, cy, s, opts = {}) {
+    const { fill = '#FDA4AF', accent = PAL.coral, sparks = 0, pulse = 0 } = opts;
+    c.save();
+    c.translate(cx, cy);
+    c.scale(s * (1 + pulse * 0.05), s * (1 + pulse * 0.05));
+    // 硬阴影
+    c.fillStyle = PAL.dark;
+    c.beginPath(); c.ellipse(10, 12, 125, 96, 0, 0, Math.PI * 2); c.fill();
+    // 主轮廓
+    c.fillStyle = fill; c.strokeStyle = PAL.dark; c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(-110, 12);
+    c.bezierCurveTo(-128, -56, -72, -104, -10, -96);
+    c.bezierCurveTo(10, -110, 88, -96, 114, -36);
+    c.bezierCurveTo(132, 16, 102, 86, 36, 86);
+    c.bezierCurveTo(8, 102, -32, 92, -52, 84);
+    c.bezierCurveTo(-102, 84, -122, 46, -110, 12);
+    c.closePath();
+    c.fill(); c.stroke();
+    // 脑沟纹理
+    c.strokeStyle = PAL.dark; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-58, -42); c.quadraticCurveTo(-24, -18, -56, 12);
+    c.moveTo(0, -68); c.quadraticCurveTo(16, -24, -6, 20);
+    c.moveTo(56, -44); c.quadraticCurveTo(32, -8, 62, 24);
+    c.moveTo(-18, 42); c.quadraticCurveTo(18, 56, 48, 36);
+    c.stroke();
+    // 脑干
+    c.fillStyle = fill;
+    roundRectPath(c, -22, 76, 44, 40, 14);
+    c.fill(); c.stroke();
+    if (sparks > 0) {
+      c.strokeStyle = accent; c.lineWidth = 6;
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI * 0.85 + i * (Math.PI * 0.42);
+        const r1 = 128, r2 = 152 + sparks * 18;
+        c.beginPath();
+        c.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        c.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  function drawGauge(c, cx, cy, r, ratio, label) {
+    c.save();
+    c.translate(cx, cy);
+    // 底座
+    c.fillStyle = PAL.dark;
+    c.beginPath(); c.arc(8, 10, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = PAL.white; c.strokeStyle = PAL.dark; c.lineWidth = 6;
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    // 弧段
+    const arcs = [
+      { a0: Math.PI * 0.8, a1: Math.PI * 1.3, col: PAL.mint },
+      { a0: Math.PI * 1.3, a1: Math.PI * 1.75, col: PAL.amber },
+      { a0: Math.PI * 1.75, a1: Math.PI * 2.2, col: PAL.coral }
+    ];
+    arcs.forEach(a => {
+      c.strokeStyle = a.col; c.lineWidth = 22; c.lineCap = 'butt';
+      c.beginPath(); c.arc(0, 0, r * 0.72, a.a0, a.a1); c.stroke();
+    });
+    // 指针
+    const ang = lerp(Math.PI * 0.8, Math.PI * 2.2, clamp(ratio, 0, 1.05));
+    c.save();
+    c.rotate(ang);
+    c.fillStyle = PAL.dark;
+    c.beginPath();
+    c.moveTo(-14, -7); c.lineTo(r * 0.72, 0); c.lineTo(-14, 7);
+    c.closePath(); c.fill();
+    c.restore();
+    c.fillStyle = PAL.coral; c.strokeStyle = PAL.dark; c.lineWidth = 5;
+    c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = PAL.dark; c.font = `900 ${Math.round(r * 0.2)}px ${FONT}`;
+    c.textAlign = 'center'; c.fillText(label, 0, r * 0.52);
+    c.restore();
+  }
+
+  // ==================== 5. 12 个分镜渲染器 ====================
+  function renderShot(c, idx, t, lt, dur) {
+    const p = clamp(lt / dur, 0, 1);
+    c.save();
+
+    if (idx === 0) {
+      // S01: 凌晨三点数字闹钟特写 + 浓咖啡大脑
+      drawGridBg(c, '#131826', 'rgba(255,255,255,0.06)');
+      const s1 = easeOutBack(seg(lt, 0.1, 0.7));
+      // 顶部标题
+      c.save();
+      c.translate(W / 2, 310); c.scale(s1, s1);
+      c.fillStyle = PAL.white; c.font = `900 76px ${FONT}`; c.textAlign = 'center';
+      c.fillText('越想睡，越清醒？', 0, 0);
+      c.restore();
+
+      // 床头数字闹钟特写
+      const clkY = 580;
+      drawCard(c, 150, clkY, 780, 310, { fill: '#1E293B', stroke: PAL.white, lw: 6, r: 42, sx: 14, sy: 16, shadowColor: '#000000' });
+      drawCard(c, 190, clkY + 42, 700, 226, { fill: '#090D16', stroke: PAL.coral, lw: 4, r: 24, sx: 0, sy: 0 });
+      const blink = Math.floor(lt * 2.2) % 2 === 0;
+      const minStr = lt > 2.6 ? '18' : '17';
+      c.fillStyle = PAL.coral;
+      c.font = `900 154px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(`03${blink ? ':' : ' '} ${minStr}`.replace(' ', ''), W / 2, clkY + 158);
+
+      // 失眠者剪影 + 强行清醒大脑/咖啡反馈 (2.5s后爆发)
+      const pop2 = easeOutBack(seg(lt, 2.2, 2.9));
+      const pop3 = easeOutBack(seg(lt, 3.8, 4.4));
+      drawCard(c, 160, 970, 760, 440, { fill: PAL.white, r: 36, sx: 14, sy: 16, shadowColor: '#000000' });
+      // 左：闭眼枕头
+      drawCard(c, 210, 1140, 290, 130, { fill: PAL.blueSoft, r: 45, sx: 6, sy: 8 });
+      c.fillStyle = PAL.dark;
+      c.beginPath(); c.arc(355, 1110, 74, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = PAL.white; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(318, 1105); c.lineTo(344, 1105); c.moveTo(368, 1105); c.lineTo(394, 1105); c.stroke();
+
+      // Zzz 被打叉
+      c.save();
+      c.translate(355, 1015); c.scale(pop2, pop2);
+      c.fillStyle = PAL.muted; c.font = `900 44px ${FONT}`; c.textAlign = 'center';
+      c.fillText('Z z z...', 0, 0);
+      c.strokeStyle = PAL.coral; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(-85, -18); c.lineTo(85, 18); c.stroke();
+      c.restore();
+
+      // 右：咖啡/闪电满格状态
+      c.save();
+      c.translate(715, 1190); c.scale(pop3, pop3);
+      drawBrain(c, 0, -25, 0.72, { fill: '#FCA5A5', sparks: Math.sin(lt * 10) * 0.4 + 0.6 });
+      drawPill(c, 0, 120, '⚡ 大脑精神 100%', { fill: PAL.coral, fontSize: 28, px: 24, py: 12 });
+      c.restore();
+
+    } else if (idx === 1) {
+      // S02: 倾斜手账卡片 + 机械反锁
+      drawGridBg(c);
+      const cards = [
+        { y: 270, t: 0.2, ang: -0.04, col: PAL.blueSoft,  time: '23:30', label: '准时躺平 · 准备睡觉' },
+        { y: 500, t: 1.4, ang:  0.03, col: PAL.amberSoft, time: '01:45', label: '翻身 18 次 · 疯狂看表' },
+        { y: 730, t: 2.8, ang: -0.02, col: PAL.coralSoft, time: '03:18', label: '彻底清醒 · 越逼越慌' }
+      ];
+      cards.forEach(cd => {
+        const k = easeOutBack(seg(lt, cd.t, cd.t + 0.55));
+        c.save();
+        c.translate(W / 2, cd.y + 95); c.scale(k, k); c.rotate(cd.ang);
+        drawCard(c, -410, -95, 820, 190, { fill: cd.col, r: 28, sx: 10, sy: 12 });
+        c.fillStyle = PAL.dark; c.font = `900 54px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillText(cd.time, -360, 0);
+        c.font = `800 36px ${FONT}`; c.fillStyle = PAL.slate;
+        c.fillText(cd.label, -140, 0);
+        c.restore();
+      });
+
+      // 大脑被反锁实体图 (3.8s后锁扣咔哒闭合)
+      const lockDrop = easeOutCubic(seg(lt, 4.1, 4.7));
+      const shake = (lt > 4.7 && lt < 5.1) ? Math.sin(lt * 60) * 8 : 0;
+      c.save();
+      c.translate(W / 2 + shake, 1215);
+      drawBrain(c, 0, 0, 1.1, { fill: '#BFDBFE', sparks: lockDrop });
+      // 锁环
+      c.strokeStyle = PAL.dark; c.lineWidth = 18;
+      c.beginPath();
+      c.arc(0, -15 - (1 - lockDrop) * 65, 66, Math.PI, 0);
+      c.stroke();
+      // 锁体
+      drawCard(c, -86, 15, 172, 136, { fill: PAL.coral, r: 24, sx: 10, sy: 12 });
+      c.fillStyle = PAL.white;
+      c.beginPath(); c.arc(0, 68, 18, 0, Math.PI * 2); c.fill();
+      c.fillRect(-7, 74, 14, 34);
+      c.restore();
+      if (lt > 4.7) {
+        drawPill(c, W / 2, 1455, '🔒 睡眠通道已反锁', { fill: PAL.dark, fontSize: 32 });
+      }
+
+    } else if (idx === 2) {
+      // S03: 反色海报大字 + 白熊效应弹窗
+      drawGridBg(c, PAL.dark, 'rgba(255,255,255,0.06)');
+      // 顶部实验标签
+      drawPill(c, W / 2, 265, '1987 · 韦格纳心理学实验', { fill: PAL.blue, fontSize: 28, sx: 6, sy: 6, shadowColor: '#000' });
+      // 反色大字
+      c.fillStyle = PAL.white; c.font = `900 84px ${FONT}`; c.textAlign = 'center';
+      c.fillText('绝对别想', W / 2, 405);
+      c.fillStyle = PAL.coral;
+      c.fillText('白色北极熊！', W / 2, 505);
+
+      // 主白熊 + 禁止标志
+      const bearPop = easeOutBack(seg(lt, 1.2, 1.9));
+      c.save();
+      c.translate(W / 2, 855); c.scale(bearPop * 1.45, bearPop * 1.45);
+      drawPolarBear(c, 0, 0, 1, { wink: Math.floor(lt * 2) % 4 === 0 });
+      // 红色禁止圈
+      const banAlpha = seg(lt, 2.0, 2.5);
+      if (banAlpha > 0) {
+        c.globalAlpha = banAlpha * 0.88;
+        c.strokeStyle = PAL.coral; c.lineWidth = 22;
+        c.beginPath(); c.arc(0, 0, 132, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.moveTo(-92, -92); c.lineTo(92, 92); c.stroke();
+      }
+      c.restore();
+
+      // 疯狂弹窗的小白熊卡片 (4.0s后连环弹出)
+      const popups = [
+        { x: 250, y: 1210, t: 4.0, ang: -0.08, s: 0.65 },
+        { x: 820, y: 1180, t: 4.5, ang:  0.09, s: 0.62 },
+        { x: 540, y: 1320, t: 5.0, ang: -0.03, s: 0.72 },
+        { x: 260, y: 1410, t: 5.5, ang:  0.05, s: 0.55 },
+        { x: 810, y: 1400, t: 6.0, ang: -0.06, s: 0.58 }
+      ];
+      popups.forEach((pp, k) => {
+        const pk = easeOutBack(seg(lt, pp.t, pp.t + 0.4));
+        if (pk <= 0.01) return;
+        c.save();
+        c.translate(pp.x, pp.y); c.scale(pk, pk); c.rotate(pp.ang);
+        drawCard(c, -155, -75, 310, 150, { fill: PAL.white, r: 24, sx: 8, sy: 10, shadowColor: '#000' });
+        drawPolarBear(c, -72, 2, 0.45);
+        c.fillStyle = PAL.dark; c.font = `900 30px ${FONT}`; c.textAlign = 'left';
+        c.fillText('白熊弹窗!', -8, -8);
+        c.fillStyle = PAL.coral; c.font = `800 24px ${FONT}`;
+        c.fillText(`×${k + 1} 无法清除`, -8, 30);
+        c.restore();
+      });
+
+    } else if (idx === 3) {
+      // S04: 上下分屏（操作员 vs 监控员）
+      // 上半区：薄荷绿
+      drawGridBg(c, PAL.mintSoft, 'rgba(4,120,87,0.08)');
+      // 下半区：珊瑚橙
+      c.fillStyle = PAL.coralSoft;
+      c.fillRect(0, 910, W, H - 910);
+      // 分界粗黑线
+      c.fillStyle = PAL.dark;
+      c.fillRect(0, 902, W, 16);
+
+      // 上区：操作员转移注意
+      drawPill(c, 260, 290, '系统 A · 操作员', { fill: PAL.mint, fontSize: 30 });
+      drawCard(c, 120, 360, 840, 440, { fill: PAL.white, r: 34, sx: 12, sy: 14 });
+      const cloudX = ((lt * 110) % 460) - 230;
+      c.save();
+      c.beginPath(); roundRectPath(c, 126, 366, 828, 428, 30); c.clip();
+      // 飘动云朵与羊
+      [-1, 0, 1].forEach(i => {
+        const cx = 540 + cloudX + i * 320;
+        const cy = 540 + Math.sin(lt * 2 + i) * 20;
+        c.fillStyle = PAL.blueSoft;
+        c.beginPath(); c.arc(cx, cy, 54, 0, Math.PI * 2); c.arc(cx - 48, cy + 14, 38, 0, Math.PI * 2); c.arc(cx + 48, cy + 14, 38, 0, Math.PI * 2); c.fill();
+      });
+      c.restore();
+      c.fillStyle = PAL.mintDark; c.font = `900 42px ${FONT}`; c.textAlign = 'center';
+      c.fillText('努力转移注意 · 试图放空', W / 2, 725);
+
+      // 下区：监控员查岗按按钮
+      drawPill(c, 260, 990, '系统 B · 监控员', { fill: PAL.coral, fontSize: 30 });
+      drawCard(c, 120, 1060, 840, 440, { fill: PAL.white, r: 34, sx: 12, sy: 14 });
+      const btnPress = Math.max(0, Math.sin(lt * Math.PI * 1.5)) > 0.5 ? 1 : 0;
+      // 探照灯扫射光束
+      const sweep = Math.sin(lt * 3.5) * 0.35;
+      c.save();
+      c.translate(310, 1340); c.rotate(sweep);
+      c.fillStyle = 'rgba(245, 158, 11, 0.28)';
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(220, -240); c.lineTo(390, -150); c.closePath(); c.fill();
+      c.restore();
+      // 红色大按钮
+      drawCard(c, 580, 1185 + btnPress * 12, 260, 120, { fill: PAL.coral, r: 28, sx: 8, sy: btnPress ? 2 : 14 });
+      c.fillStyle = PAL.white; c.font = `900 34px ${FONT}`; c.textAlign = 'center';
+      c.fillText('睡着了吗?', 710, 1245 + btnPress * 12);
+      // 破功白熊弹到分界线上
+      const pop = easeOutBack(seg(lt, 5.2, 5.8));
+      if (pop > 0) {
+        c.save();
+        c.translate(W / 2, 910); c.scale(pop * 0.9, pop * 0.9);
+        drawPolarBear(c, 0, 0, 1, { sweat: true });
+        c.restore();
+      }
+
+    } else if (idx === 4) {
+      // S05: 体积感实体插画（自动降落跑道被 KPI 打分牌砸断）
+      drawGridBg(c);
+      // 顶部开关卡片
+      const flip = easeInOutCubic(seg(lt, 2.2, 2.9));
+      drawCard(c, 160, 270, 760, 220, { fill: PAL.white, r: 34 });
+      c.fillStyle = PAL.dark; c.font = `900 38px ${FONT}`; c.textAlign = 'left';
+      c.fillText('睡眠模式', 220, 355);
+      c.fillStyle = flip < 0.5 ? PAL.mint : PAL.coral; c.font = `900 44px ${FONT}`;
+      c.fillText(flip < 0.5 ? '全自动降落' : '手动强制接管', 220, 420);
+      // 拨动开关
+      drawCard(c, 640, 330, 220, 100, { fill: flip < 0.5 ? PAL.mint : PAL.coral, r: 50, sx: 6, sy: 8 });
+      c.fillStyle = PAL.white; c.strokeStyle = PAL.dark; c.lineWidth = 5;
+      c.beginPath(); c.arc(lerp(690, 810, flip), 380, 38, 0, Math.PI * 2); c.fill(); c.stroke();
+
+      // 下方：滑行跑道 + 突然砸下的 KPI 考核板
+      drawCard(c, 120, 560, 840, 920, { fill: PAL.blueSoft, r: 40 });
+      // 跑道虚线
+      c.fillStyle = PAL.slate;
+      c.fillRect(220, 1270, 640, 70);
+      c.fillStyle = PAL.white;
+      for (let x = 250; x < 820; x += 90) c.fillRect(x, 1300, 48, 10);
+
+      // 降落中的小枕头飞机
+      const planeDrop = seg(lt, 0.2, 2.2);
+      const py = lerp(680, 980, planeDrop) - (lt > 2.2 ? Math.sin((lt - 2.2) * 3) * 18 : 0);
+      c.save();
+      c.translate(340, py);
+      drawCard(c, -100, -55, 200, 110, { fill: PAL.white, r: 30, sx: 8, sy: 10 });
+      c.fillStyle = PAL.blue; c.font = `900 36px ${FONT}`; c.textAlign = 'center';
+      c.fillText('睡意', 0, 10);
+      c.restore();
+
+      // KPI 绩效考核板砸入 (2.3s)
+      const kpiDrop = easeOutBack(seg(lt, 2.3, 3.0));
+      if (kpiDrop > 0) {
+        c.save();
+        c.translate(650, lerp(300, 980, kpiDrop));
+        c.rotate(0.06);
+        drawCard(c, -210, -240, 420, 480, { fill: PAL.white, r: 28, sx: 14, sy: 16 });
+        drawCard(c, -90, -270, 180, 56, { fill: PAL.amber, r: 16, sx: 4, sy: 6 });
+        c.fillStyle = PAL.dark; c.font = `900 38px ${FONT}`; c.textAlign = 'center';
+        c.fillText('睡眠 KPI 考核', 0, -155);
+        c.font = `800 30px ${FONT}`; c.fillStyle = PAL.slate; c.textAlign = 'left';
+        c.fillText('☐ 3分钟入睡', -150, -75);
+        c.fillText('☐ 呼吸频率达标', -150, -15);
+        c.fillText('☐ 脑电波合格', -150, 45);
+        // 盖红章 0分
+        const stamp = easeOutBack(seg(lt, 4.5, 4.9));
+        if (stamp > 0) {
+          c.save();
+          c.translate(50, 145); c.scale(stamp, stamp); c.rotate(-0.2);
+          drawCard(c, -110, -45, 220, 90, { fill: PAL.coralSoft, stroke: PAL.coral, lw: 7, r: 14, sx: 0, sy: 0 });
+          c.fillStyle = PAL.coral; c.font = `900 44px ${FONT}`; c.textAlign = 'center';
+          c.fillText('0 分 · 重考!', 0, 14);
+          c.restore();
+        }
+        c.restore();
+      }
+
+    } else if (idx === 5) {
+      // S06: 皮质醇立体试剂瓶 + 压力仪表爆表
+      drawGridBg(c, PAL.coralSoft, 'rgba(200,54,23,0.08)');
+      drawPill(c, W / 2, 265, '⚠️ 应激反应触发：皮质醇反跳', { fill: PAL.dark, fontSize: 30 });
+
+      const surge = easeInOutCubic(seg(lt, 1.5, 5.8));
+      const shakeX = surge > 0.7 ? Math.sin(lt * 45) * 6 : 0;
+
+      // 左侧玻璃试剂瓶
+      c.save();
+      c.translate(320 + shakeX, 910);
+      drawCard(c, -145, -360, 290, 720, { fill: PAL.white, r: 60, sx: 14, sy: 16 });
+      // 瓶内液体
+      const liqH = lerp(180, 620, surge);
+      c.save();
+      roundRectPath(c, -135, -350, 270, 700, 52); c.clip();
+      c.fillStyle = PAL.coral;
+      c.fillRect(-135, 350 - liqH, 270, liqH);
+      // 气泡
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let b = 0; b < 5; b++) {
+        const by = 320 - ((lt * 180 + b * 110) % liqH);
+        const bx = -70 + b * 35;
+        c.beginPath(); c.arc(bx, by, 10 + (b % 3) * 4, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+      // 刻度线
+      c.strokeStyle = PAL.dark; c.lineWidth = 5;
+      for (let y = -240; y <= 240; y += 80) {
+        c.beginPath(); c.moveTo(-135, y); c.lineTo(-80, y); c.stroke();
+      }
+      c.fillStyle = PAL.dark; c.font = `900 32px ${FONT}`; c.textAlign = 'center';
+      c.fillText('皮质醇浓度', 0, 415);
+      c.restore();
+
+      // 右侧压力表 + 大脑拉警报
+      drawGauge(c, 770 + shakeX, 660, 195, lerp(0.28, 0.98, surge) + Math.sin(lt * 22) * 0.02, `${Math.round(lerp(28, 100, surge))}%`);
+      drawCard(c, 570, 945, 400, 330, { fill: PAL.white, r: 32, sx: 10, sy: 12 });
+      drawBrain(c, 770, 1085, 0.72, { fill: '#FCA5A5', sparks: surge, pulse: Math.sin(lt * 12) });
+      c.fillStyle = PAL.coral; c.font = `900 34px ${FONT}`; c.textAlign = 'center';
+      c.fillText('清醒度拉满!', 770, 1235);
+
+    } else if (idx === 6) {
+      // S07: 三联实体卡片矩阵（体温、心率、加班电池）
+      drawGridBg(c);
+      // 卡片1：体温上升
+      const c1 = easeOutBack(seg(lt, 0.2, 0.8));
+      c.save();
+      c.translate(W / 2, 415); c.scale(c1, c1);
+      drawCard(c, -410, -145, 820, 290, { fill: PAL.white, r: 34 });
+      c.fillStyle = PAL.muted; c.font = `800 30px ${FONT}`; c.textAlign = 'left';
+      c.fillText('核心体温 · 拒绝下降', -350, -65);
+      const tempP = easeInOutCubic(seg(lt, 0.8, 2.5));
+      c.fillStyle = PAL.coral; c.font = `900 72px ${FONT}`;
+      c.fillText(`${(36.3 + tempP * 0.8).toFixed(1)} °C ↑`, -350, 35);
+      // 温度计条
+      drawCard(c, 70, -30, 290, 64, { fill: PAL.bg, r: 32, sx: 0, sy: 0 });
+      drawCard(c, 76, -24, lerp(90, 278, tempP), 52, { fill: PAL.coral, lw: 0, r: 26, sx: 0, sy: 0 });
+      c.restore();
+
+      // 卡片2：心电波形
+      const c2 = easeOutBack(seg(lt, 2.2, 2.8));
+      c.save();
+      c.translate(W / 2, 775); c.scale(c2, c2);
+      drawCard(c, -410, -145, 820, 290, { fill: PAL.dark, r: 34, shadowColor: '#000' });
+      const bpmP = easeInOutCubic(seg(lt, 2.8, 4.6));
+      c.fillStyle = PAL.mint; c.font = `800 30px ${FONT}`; c.textAlign = 'left';
+      c.fillText('交感神经接管 · 战斗心率', -350, -65);
+      c.fillStyle = PAL.white; c.font = `900 72px ${FONT}`;
+      c.fillText(`${Math.round(lerp(58, 88, bpmP))} BPM`, -350, 35);
+      // ECG 波形
+      c.strokeStyle = PAL.coral; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      for (let x = 20; x <= 350; x += 6) {
+        const phase = ((x - lt * 190) % 90 + 90) % 90;
+        let y = 10;
+        if (phase > 30 && phase < 40) y = -35;
+        else if (phase >= 40 && phase < 50) y = 45;
+        else if (phase >= 50 && phase < 62) y = -65;
+        if (x === 20) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+      c.restore();
+
+      // 卡片3：身体强行开机通宵加班
+      const c3 = easeOutBack(seg(lt, 4.4, 5.0));
+      c.save();
+      c.translate(W / 2, 1145); c.scale(c3, c3);
+      drawCard(c, -410, -155, 820, 310, { fill: PAL.amberSoft, r: 34 });
+      c.fillStyle = PAL.dark; c.font = `900 44px ${FONT}`; c.textAlign = 'center';
+      c.fillText('身体关机失败 → 被迫通宵加班', 0, -65);
+      // 大电池
+      drawCard(c, -220, 0, 420, 105, { fill: PAL.white, r: 22, sx: 6, sy: 8 });
+      drawCard(c, 200, 26, 26, 52, { fill: PAL.dark, lw: 0, r: 8, sx: 0, sy: 0 });
+      drawCard(c, -206, 14, 392, 77, { fill: PAL.coral, lw: 0, r: 14, sx: 0, sy: 0 });
+      c.fillStyle = PAL.white; c.font = `900 36px ${FONT}`;
+      c.fillText('⚡ 警报运转中 100%', -10, 64);
+      c.restore();
+
+    } else if (idx === 7) {
+      // S08: 斜切分屏对比（放松港湾 vs 失眠战场）
+      drawGridBg(c, PAL.mintSoft, 'rgba(4,120,87,0.08)');
+      const sliceShift = easeOutCubic(seg(lt, 0.5, 2.5));
+      const cutY1 = lerp(1280, 620, sliceShift);
+      const cutY2 = lerp(1650, 990, sliceShift);
+
+      // 右下斜切珊瑚橙区
+      c.save();
+      c.beginPath();
+      c.moveTo(0, cutY1); c.lineTo(W, cutY2); c.lineTo(W, H); c.lineTo(0, H);
+      c.closePath();
+      c.fillStyle = PAL.dark; c.fill();
+      c.strokeStyle = PAL.coral; c.lineWidth = 18;
+      c.beginPath(); c.moveTo(0, cutY1); c.lineTo(W, cutY2); c.stroke();
+      c.restore();
+
+      // 左上标签
+      drawPill(c, 280, 280, '原本：放松睡眠港湾', { fill: PAL.mint, fontSize: 30 });
+      drawCard(c, 150, 370, 410, 210, { fill: PAL.white, r: 44 });
+      c.fillStyle = PAL.mintDark; c.font = `900 44px ${FONT}`; c.textAlign = 'center';
+      c.fillText('☁️ 软枕头', 355, 488);
+
+      // 下方核心动画：头沾枕头瞬间自动开机
+      const touch = seg(lt, 3.2, 4.6);
+      const headY = lerp(740, 1070, easeOutCubic(touch));
+      const awakeFlash = lt > 4.6 ? (Math.sin(lt * 20) * 0.5 + 0.5) : 0;
+
+      // 战场枕头
+      drawCard(c, 220, 1130, 640, 210, { fill: lt > 4.6 ? PAL.coral : PAL.white, r: 52, sx: 14, sy: 16, shadowColor: '#000' });
+      c.fillStyle = lt > 4.6 ? PAL.white : PAL.dark; c.font = `900 44px ${FONT}`; c.textAlign = 'center';
+      c.fillText(lt > 4.6 ? '⚡ 失眠战场 · 自动开机!' : '沾枕头 =', 540, 1245);
+
+      drawBrain(c, 540, headY, 0.9, {
+        fill: lt > 4.6 ? '#FCA5A5' : '#CBD5E1',
+        sparks: awakeFlash
+      });
+      drawPill(c, 770, 1440, '❌ 错误条件反射', { fill: PAL.coral, fontSize: 30, shadowColor: '#000' });
+
+    } else if (idx === 8) {
+      // S09: 反色海报 + 巨型闸刀开关（反常意向法）
+      drawGridBg(c, PAL.dark, 'rgba(255,255,255,0.06)');
+      drawPill(c, W / 2, 265, '破局策略 01', { fill: PAL.mint, fontSize: 28, shadowColor: '#000' });
+      c.fillStyle = PAL.white; c.font = `900 84px ${FONT}`; c.textAlign = 'center';
+      c.fillText('反常意向法', W / 2, 405);
+      c.fillStyle = PAL.mint; c.font = `800 38px ${FONT}`;
+      c.fillText('故意保持清醒 · 取消睡眠考核', W / 2, 490);
+
+      // 实体电闸开关（3.0s 掰下 OFF）
+      const offP = easeInOutCubic(seg(lt, 2.6, 3.5));
+      drawCard(c, 190, 580, 700, 420, { fill: '#1E293B', stroke: PAL.white, lw: 6, r: 36, sx: 12, sy: 14, shadowColor: '#000' });
+      c.fillStyle = PAL.white; c.font = `900 36px ${FONT}`; c.textAlign = 'left';
+      c.fillText('强迫睡眠监控开关', 250, 675);
+      c.fillStyle = offP < 0.5 ? PAL.coral : PAL.mint; c.font = `900 66px ${FONT}`;
+      c.fillText(offP < 0.5 ? 'ON · 焦虑中' : 'OFF · 已取消', 250, 770);
+
+      // 大开关轨道与手柄
+      drawCard(c, 250, 840, 580, 106, { fill: offP < 0.5 ? PAL.coral : PAL.mint, r: 53, sx: 0, sy: 0 });
+      c.fillStyle = PAL.white; c.strokeStyle = PAL.dark; c.lineWidth = 6;
+      c.beginPath(); c.arc(lerp(305, 775, offP), 893, 44, 0, Math.PI * 2); c.fill(); c.stroke();
+
+      // 下方平静眨眼 + 压力归零
+      drawCard(c, 190, 1065, 700, 360, { fill: PAL.white, r: 34, sx: 12, sy: 14, shadowColor: '#000' });
+      drawGauge(c, 375, 1245, 125, lerp(0.92, 0.16, offP), '压力回落');
+      // 平静睁眼框
+      drawCard(c, 535, 1135, 300, 220, { fill: PAL.blueSoft, r: 28, sx: 6, sy: 8 });
+      c.fillStyle = PAL.dark; c.font = `900 34px ${FONT}`; c.textAlign = 'center';
+      c.fillText('👀 睁眼发呆', 685, 1230);
+      c.fillStyle = PAL.mintDark; c.font = `800 28px ${FONT}`;
+      c.fillText('不考核反而想睡', 685, 1295);
+
+    } else if (idx === 9) {
+      // S10: 倾斜卡片 + 20分钟沙漏 + 刺激控制离开床铺
+      drawGridBg(c);
+      drawPill(c, W / 2, 265, '破局策略 02 · 刺激控制', { fill: PAL.blue, fontSize: 28 });
+
+      // 沙漏卡片
+      const sand = seg(lt, 0.3, 2.8);
+      drawCard(c, 140, 345, 800, 320, { fill: PAL.white, r: 34, angle: -0.015 });
+      // 沙漏
+      c.save();
+      c.translate(290, 505);
+      c.fillStyle = PAL.dark; c.fillRect(-65, -92, 130, 16); c.fillRect(-65, 76, 130, 16);
+      c.fillStyle = PAL.amberSoft; c.strokeStyle = PAL.dark; c.lineWidth = 6;
+      c.beginPath(); c.moveTo(-55, -76); c.lineTo(55, -76); c.lineTo(8, 0); c.lineTo(55, 76); c.lineTo(-55, 76); c.lineTo(-8, 0); c.closePath();
+      c.fill(); c.stroke();
+      // 底部沙堆
+      c.fillStyle = PAL.amber;
+      c.beginPath(); c.moveTo(-45, 72); c.lineTo(45, 72); c.lineTo(0, lerp(72, 18, sand)); c.closePath(); c.fill();
+      c.restore();
+
+      c.fillStyle = PAL.dark; c.font = `900 62px ${FONT}`; c.textAlign = 'left';
+      c.fillText('超过 20 分钟', 430, 475);
+      c.fillStyle = PAL.coral; c.font = `800 40px ${FONT}`;
+      c.fillText('没睡着 → 果断下床！', 430, 550);
+
+      // 路径图：床铺 -> 客厅纸质书
+      const walk = easeInOutCubic(seg(lt, 2.8, 5.8));
+      drawCard(c, 120, 740, 840, 680, { fill: PAL.blueSoft, r: 40 });
+      // 路径虚线
+      c.strokeStyle = PAL.blue; c.lineWidth = 8; c.setLineDash([18, 16]);
+      c.beginPath(); c.moveTo(310, 915); c.quadraticCurveTo(540, 1040, 750, 1210); c.stroke();
+      c.setLineDash([]);
+
+      // 左上床铺卡片
+      drawCard(c, 165, 795, 290, 210, { fill: PAL.white, r: 28, sx: 8, sy: 10 });
+      c.fillStyle = PAL.dark; c.font = `900 40px ${FONT}`; c.textAlign = 'center';
+      c.fillText('🛏️ 离开床铺', 310, 885);
+      c.fillStyle = PAL.muted; c.font = `800 26px ${FONT}`;
+      c.fillText('别在床上硬熬', 310, 945);
+
+      // 右下暖灯纸质书卡片
+      drawCard(c, 580, 1110, 330, 240, { fill: PAL.amberSoft, r: 28, sx: 8, sy: 10 });
+      c.fillStyle = PAL.dark; c.font = `900 40px ${FONT}`;
+      c.fillText('📖 读几页书', 745, 1205);
+      c.fillStyle = PAL.slate; c.font = `800 26px ${FONT}`;
+      c.fillText('困了再回卧室', 745, 1270);
+
+      // 移动小光点/指示牌
+      const px = lerp(310, 745, walk), py = lerp(915, 1210, walk) + Math.sin(walk * Math.PI) * -70;
+      drawPill(c, px, py, walk < 0.7 ? '🚶 切换场景' : '😴 困意来袭', { fill: walk < 0.7 ? PAL.coral : PAL.mint, fontSize: 26 });
+
+    } else if (idx === 10) {
+      // S11: 便签清空工作记忆 + 呼吸环降皮质醇
+      drawGridBg(c, PAL.mintSoft, 'rgba(4,120,87,0.08)');
+      drawPill(c, W / 2, 265, '破局策略 03 · 认知卸货', { fill: PAL.mintDark, fontSize: 28 });
+
+      // 便签飞离清空动画 (0..3.5s)
+      const clearP = easeInOutCubic(seg(lt, 0.5, 3.0));
+      drawCard(c, 160, 340, 760, 380, { fill: PAL.white, r: 36 });
+      drawBrain(c, 340, 520, 0.78, { fill: '#A7F3D0' });
+      const notes = [
+        { txt: '明天汇报', ox: 0, oy: 0 },
+        { txt: '未回消息', ox: 40, oy: 70 },
+        { txt: '琐碎焦虑', ox: -20, oy: 140 }
+      ];
+      notes.forEach((nt, k) => {
+        const fly = easeInOutCubic(seg(lt, 0.4 + k * 0.4, 2.2 + k * 0.4));
+        const nx = lerp(520 + nt.ox, 770, fly);
+        const ny = lerp(395 + nt.oy, 610, fly);
+        c.save();
+        c.globalAlpha = 1 - fly * 0.85;
+        drawCard(c, nx, ny, 210, 74, { fill: PAL.amberSoft, r: 14, sx: 4, sy: 5, angle: fly * 0.35 });
+        c.fillStyle = PAL.dark; c.font = `800 26px ${FONT}`; c.textAlign = 'center';
+        c.fillText(nt.txt, nx + 105, ny + 45);
+        c.restore();
+      });
+      if (clearP > 0.65) {
+        drawPill(c, 690, 530, '✓ 缓存已清空', { fill: PAL.mint, fontSize: 28 });
+      }
+
+      // 下方：呼吸减压圆环 + 皮质醇下降条
+      drawCard(c, 160, 780, 760, 620, { fill: PAL.dark, r: 40, shadowColor: '#000' });
+      const breath = 0.5 + 0.5 * Math.sin((lt - 2.0) * 1.4);
+      const rRing = lerp(95, 165, breath);
+      c.fillStyle = 'rgba(16,185,129,0.22)';
+      c.beginPath(); c.arc(540, 1020, rRing + 35, 0, Math.PI * 2); c.fill();
+      c.fillStyle = PAL.mint; c.strokeStyle = PAL.white; c.lineWidth = 6;
+      c.beginPath(); c.arc(540, 1020, rRing, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = PAL.dark; c.font = `900 36px ${FONT}`; c.textAlign = 'center';
+      c.fillText(Math.cos((lt - 2.0) * 1.4) > 0 ? '慢吸气' : '长呼气...', 540, 1030);
+
+      // 皮质醇进度条回落
+      const cort = lerp(0.85, 0.12, easeInOutCubic(seg(lt, 2.5, 6.2)));
+      c.fillStyle = PAL.white; c.font = `800 28px ${FONT}`;
+      c.fillText('皮质醇警报水位', 540, 1275);
+      drawCard(c, 260, 1305, 560, 44, { fill: '#1E293B', stroke: PAL.white, lw: 3, r: 22, sx: 0, sy: 0 });
+      drawCard(c, 266, 1311, Math.max(44, 548 * cort), 32, { fill: cort > 0.4 ? PAL.coral : PAL.mint, lw: 0, r: 16, sx: 0, sy: 0 });
+
+    } else {
+      // S12: 总结海报 + 物理印章落印（87.4s 重重盖章）
+      drawGridBg(c, '#131826', 'rgba(255,255,255,0.05)');
+      const stampT = seg(lt, 3.4, 3.72); // 87.4s 落印
+      const stampK = easeOutBack(stampT);
+      const shakeY = (lt > 3.55 && lt < 3.85) ? Math.sin(lt * 70) * 12 : 0;
+
+      c.save();
+      c.translate(0, shakeY);
+      // 柔和弯月与同心波纹
+      const pulse = Math.sin(lt * 1.8) * 12;
+      c.strokeStyle = 'rgba(16,185,129,0.22)'; c.lineWidth = 4;
+      [210, 290, 370].forEach((rr, i) => {
+        c.beginPath(); c.arc(W / 2, 560, rr + pulse * (i + 1) * 0.3, 0, Math.PI * 2); c.stroke();
+      });
+      // 弯月
+      c.fillStyle = PAL.amber;
+      c.beginPath(); c.arc(W / 2, 560, 130, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#131826';
+      c.beginPath(); c.arc(W / 2 + 52, 525, 112, 0, Math.PI * 2); c.fill();
+
+      // 主总结大字
+      c.fillStyle = PAL.white; c.font = `900 72px ${FONT}`; c.textAlign = 'center';
+      c.fillText('放下控制', W / 2, 875);
+      c.fillStyle = PAL.mint; c.font = `900 76px ${FONT}`;
+      c.fillText('睡意才会自己敲门', W / 2, 980);
+
+      // 三步速记卡
+      drawCard(c, 150, 1080, 780, 165, { fill: '#1E293B', stroke: PAL.mint, lw: 4, r: 28, sx: 10, sy: 12, shadowColor: '#000' });
+      c.fillStyle = PAL.white; c.font = `800 32px ${FONT}`;
+      c.fillText('反常意向  ·  20分钟下床  ·  写下焦虑', W / 2, 1172);
+
+      // 物理印章落印
+      if (stampT > 0) {
+        c.save();
+        const sc = lerp(2.2, 1.0, stampK);
+        c.translate(W / 2, 1365); c.scale(sc, sc); c.rotate(-0.08);
+        drawCard(c, -210, -70, 420, 140, { fill: PAL.mint, stroke: PAL.white, lw: 7, r: 22, sx: 10, sy: 12, shadowColor: '#000' });
+        c.fillStyle = PAL.dark; c.font = `900 54px ${FONT}`; c.textAlign = 'center';
+        c.fillText('✓ 准许入睡', 0, 18);
+        c.restore();
+      }
+      c.restore();
+    }
+
+    c.restore();
+  }
+
+  // ==================== 6. 转场、HUD、字幕与主渲染入口 ====================
+  function renderFrame(t) {
+    t = clamp(t, 0, DURATION);
+    let idx = SHOTS.length - 1;
+    for (let i = 0; i < SHOTS.length; i++) {
+      if (t >= SHOTS[i].start && t < SHOTS[i].end) { idx = i; break; }
+    }
+    const shot = SHOTS[idx];
+    const lt = t - shot.start;
+    const dur = shot.end - shot.start;
+    const transDur = 0.36;
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (idx > 0 && lt < transDur) {
+      const prev = SHOTS[idx - 1];
+      const tp = easeOutCubic(lt / transDur);
+      if (shot.trans === 'wipe') {
+        renderShot(ctx, idx - 1, prev.end - 0.01, prev.end - prev.start - 0.01, prev.end - prev.start);
+        ctx.save();
+        const wx = lerp(-400, W + 400, tp);
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(wx, 0); ctx.lineTo(wx - 280, H); ctx.lineTo(0, H);
+        ctx.closePath(); ctx.clip();
+        renderShot(ctx, idx, t, lt, dur);
+        ctx.restore();
+        // 斜向亮色扫过条
+        ctx.fillStyle = shot.tColor;
+        ctx.beginPath();
+        ctx.moveTo(wx - 45, 0); ctx.lineTo(wx + 45, 0);
+        ctx.lineTo(wx - 235, H); ctx.lineTo(wx - 325, H);
+        ctx.closePath(); ctx.fill();
+      } else if (shot.trans === 'push') {
+        renderShot(ctx, idx - 1, prev.end - 0.01, prev.end - prev.start - 0.01, prev.end - prev.start);
+        ctx.save();
+        ctx.translate(lerp(W, 0, tp), 0);
+        renderShot(ctx, idx, t, lt, dur);
+        ctx.restore();
+      } else if (shot.trans === 'zoom') {
+        ctx.save();
+        const sc = lerp(1.14, 1.0, tp);
+        ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-W / 2, -H / 2);
+        renderShot(ctx, idx, t, lt, dur);
+        ctx.restore();
+      } else {
+        renderShot(ctx, idx, t, lt, dur);
+        ctx.fillStyle = `rgba(255,255,255,${(1 - tp) * 0.55})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    } else {
+      renderShot(ctx, idx, t, lt, dur);
+    }
+
+    // 胶片/纸张颗粒叠加
+    ctx.save();
+    ctx.fillStyle = grainPattern;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // 顶部安全区：分镜胶囊与总进度条
+    drawPill(ctx, 210, 122, shot.tag, { fill: PAL.white, color: PAL.dark, fontSize: 26, px: 26, py: 12, sx: 5, sy: 6 });
+    drawCard(ctx, 430, 110, 520, 24, { fill: 'rgba(255,255,255,0.85)', r: 12, lw: 3, sx: 4, sy: 4 });
+    drawCard(ctx, 434, 114, Math.max(20, 512 * (t / DURATION)), 16, { fill: PAL.coral, lw: 0, r: 8, sx: 0, sy: 0 });
+
+    // 底部安全区 Tagline 字幕（y ≈ 1675，距底边约 12.8%）
+    let subText = '';
+    for (let i = 0; i < SUBTITLES.length; i++) {
+      if (t >= SUBTITLES[i].t0 && t <= SUBTITLES[i].t1) { subText = SUBTITLES[i].text; break; }
+    }
+    if (subText) {
+      ctx.save();
+      ctx.font = `900 40px ${FONT}`;
+      const tw = ctx.measureText(subText).width;
+      const bw = Math.min(960, tw + 76), bh = 92;
+      const bx = (W - bw) / 2, by = 1675 - bh / 2;
+      drawCard(ctx, bx, by, bw, bh, {
+        fill: 'rgba(19, 24, 38, 0.92)', stroke: PAL.white, lw: 3, r: 22, sx: 6, sy: 8, shadowColor: 'rgba(0,0,0,0.45)'
+      });
+      ctx.fillStyle = PAL.white; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(subText, W / 2, 1677, 900);
+      ctx.restore();
+    }
+  }
+
+  // ==================== 7. 原生音频合成引擎 (BGM + Foley + tanh 限幅) ====================
+  function generateTrackPCM(sampleRate = 44100) {
+    const total = Math.floor(DURATION * sampleRate);
+    const buf = new Float32Array(total);
+    const rng = createRNG(884812);
+
+    const addTone = (tStart, dur, f0, f1, amp, wave = 'sine') => {
+      const i0 = Math.max(0, Math.floor(tStart * sampleRate));
+      const i1 = Math.min(total, Math.floor((tStart + dur) * sampleRate));
+      let phase = 0;
+      for (let i = i0; i < i1; i++) {
+        const u = (i - i0) / Math.max(1, i1 - i0);
+        const f = f0 + (f1 - f0) * u;
+        phase += (2 * Math.PI * f) / sampleRate;
+        const env = Math.sin(Math.min(1, u * 14) * Math.PI * 0.5) * Math.pow(1 - u, 1.8);
+        let s = Math.sin(phase);
+        if (wave === 'tri') s = (2 / Math.PI) * Math.asin(s);
+        else if (wave === 'sq') s = s >= 0 ? 0.6 : -0.6;
+        buf[i] += s * env * amp;
+      }
+    };
+
+    const addNoise = (tStart, dur, amp, hp = 0.85) => {
+      const i0 = Math.max(0, Math.floor(tStart * sampleRate));
+      const i1 = Math.min(total, Math.floor((tStart + dur) * sampleRate));
+      let last = 0;
+      for (let i = i0; i < i1; i++) {
+        const u = (i - i0) / Math.max(1, i1 - i0);
+        const n = rng() * 2 - 1;
+        const val = n - last * hp;
+        last = n;
+        const env = Math.pow(1 - u, 2.5);
+        buf[i] += val * env * amp;
+      }
+    };
+
+    // BGM 和弦与律动 (120 BPM -> 每拍 0.5s)
+    const chords = [
+      [220.0, 261.6, 329.6, 392.0], // Am7
+      [174.6, 220.0, 261.6, 329.6], // Fmaj7
+      [130.8, 196.0, 246.9, 329.6], // Cmaj7
+      [196.0, 246.9, 293.7, 349.2]  // G6/7
+    ];
+    for (let bar = 0; bar < 45; bar++) {
+      const bt = bar * 2.0;
+      const ch = chords[bar % 4];
+      const calmOut = bt >= 61.0;
+      const tension = bt >= 37.0 && bt < 61.0;
+      // 暖色电钢/Pad 铺底
+      ch.forEach(freq => addTone(bt, 1.95, freq, freq, calmOut ? 0.055 : 0.042, 'tri'));
+      // 贝斯脉冲
+      for (let b = 0; b < 4; b++) {
+        const pt = bt + b * 0.5;
+        if (pt >= 88.5) break;
+        if (b % 2 === 0 || tension) addTone(pt, 0.36, ch[0] * 0.5, ch[0] * 0.49, tension ? 0.14 : 0.09, 'sine');
+        if (pt >= 13.0 && pt < 84.0) {
+          addNoise(pt + 0.25, 0.06, tension ? 0.07 : 0.04, 0.9);
+        }
+        // 轻快拨弦分解
+        const note = ch[(b + bar) % ch.length] * 2;
+        addTone(pt, 0.28, note, note, calmOut ? 0.04 : 0.055, 'sine');
+      }
+    }
+
+    // 画面对齐 Foley 拟音
+    for (let k = 0; k < 6; k++) addNoise(k * 1.0 + 0.1, 0.03, 0.14, 0.92); // 凌晨时钟滴答
+    addTone(3.8, 0.25, 587, 880, 0.16, 'sine'); // 咖啡清醒提示
+    addTone(10.7, 0.16, 220, 140, 0.22, 'sq');  // 机械锁咔哒
+    // 转场 Whoosh
+    SHOTS.slice(1).forEach(s => addNoise(s.start, 0.26, 0.16, 0.55));
+    // 白熊弹窗 Boing
+    [17.0, 17.5, 18.0, 18.5, 19.0].forEach((tt, idx) => addTone(tt, 0.18, 420 + idx * 70, 760 + idx * 80, 0.14, 'sine'));
+    // 监控员按红按钮 & KPI 盖章
+    [24.0, 26.2, 33.5].forEach(tt => addTone(tt, 0.12, 180, 75, 0.26, 'tri'));
+    // 皮质醇冒泡警报与心跳
+    addTone(41.5, 0.22, 740, 740, 0.12, 'sq');
+    addTone(41.8, 0.22, 740, 740, 0.12, 'sq');
+    [47.5, 48.2, 48.9].forEach(tt => addTone(tt, 0.14, 960, 960, 0.1, 'sine'));
+    // 反常意向法电闸掰断 OFF
+    addTone(64.0, 0.18, 320, 110, 0.28, 'tri');
+    addTone(64.2, 0.35, 523.2, 659.2, 0.14, 'sine');
+    // 清空便签 & 呼吸铃铛
+    addNoise(78.2, 0.22, 0.14, 0.7);
+    addTone(80.5, 0.9, 523.25, 523.25, 0.13, 'sine');
+    // 87.4s 物理落印重击 + 温暖和弦余韵
+    addTone(87.4, 0.22, 150, 52, 0.38, 'sine');
+    addNoise(87.4, 0.12, 0.22, 0.4);
+    [261.6, 329.6, 392.0, 523.2].forEach(f => addTone(87.5, 2.3, f, f, 0.06, 'sine'));
+
+    // 软限幅防削波
+    for (let i = 0; i < total; i++) {
+      buf[i] = Math.tanh(buf[i] * 0.85);
+    }
+    return buf;
+  }
+
+  function encodeWAV(samples, sampleRate) {
+    const dataLen = samples.length * 2;
+    const buffer = new ArrayBuffer(44 + dataLen);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataLen, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataLen, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = clamp(samples[i], -1, 1);
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return buffer;
+  }
+
+  // ==================== 8. 播放控制与导出接口 ====================
+  let currentTime = 0.0;
+  let playing = false;
+  let muted = false;
+  let rafId = null;
+  let lastWall = 0;
+  let audioCtx = null, audioBuf = null, audioSrc = null, gainNode = null;
+
+  const btnStart = document.getElementById('btnStart');
+  const startOverlay = document.getElementById('startOverlay');
+  const controls = document.getElementById('controls');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnMute = document.getElementById('btnMute');
+  const scrub = document.getElementById('scrub');
+  const timeLabel = document.getElementById('timeLabel');
+
+  const fmtTime = s => {
+    const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  };
+
+  function updateUI() {
+    scrub.value = currentTime.toFixed(2);
+    timeLabel.textContent = `${fmtTime(currentTime)} / 01:30`;
+    btnPlay.textContent = playing ? '⏸' : '▶';
+    btnMute.textContent = muted ? '🔇' : '🔊';
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = muted ? 0 : 1;
+      gainNode.connect(audioCtx.destination);
+      const pcm = generateTrackPCM(audioCtx.sampleRate);
+      audioBuf = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);
+      audioBuf.copyToChannel(pcm, 0);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function stopAudio() {
+    if (audioSrc) {
+      try { audioSrc.stop(); } catch (e) {}
+      audioSrc.disconnect();
+      audioSrc = null;
+    }
+  }
+
+  function startAudioAt(t) {
+    ensureAudio();
+    stopAudio();
+    if (t >= DURATION) return;
+    audioSrc = audioCtx.createBufferSource();
+    audioSrc.buffer = audioBuf;
+    audioSrc.connect(gainNode);
+    audioSrc.start(0, clamp(t, 0, DURATION - 0.01));
+  }
+
+  function tick(now) {
+    if (!playing) return;
+    const dt = (now - lastWall) / 1000;
+    lastWall = now;
+    currentTime = Math.min(DURATION, currentTime + dt);
+    renderFrame(currentTime);
+    updateUI();
+    if (currentTime >= DURATION) {
+      playing = false;
+      stopAudio();
+      updateUI();
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function play() {
+    if (currentTime >= DURATION - 0.05) currentTime = 0;
+    playing = true;
+    startOverlay.classList.add('hidden');
+    startAudioAt(currentTime);
+    lastWall = performance.now();
+    updateUI();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    playing = false;
+    stopAudio();
+    if (rafId) cancelAnimationFrame(rafId);
+    updateUI();
+  }
+
+  btnStart.addEventListener('click', play);
+  btnPlay.addEventListener('click', () => playing ? pause() : play());
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    if (gainNode) gainNode.gain.value = muted ? 0 : 1;
+    updateUI();
+  });
+  scrub.addEventListener('input', e => {
+    const t = parseFloat(e.target.value);
+    const wasPlaying = playing;
+    if (wasPlaying) stopAudio();
+    currentTime = clamp(t, 0, DURATION);
+    renderFrame(currentTime);
+    updateUI();
+    if (wasPlaying) startAudioAt(currentTime);
+  });
+
+  // 暴露标准自动化与导出接口
+  window.__duration = DURATION;
+  window.__getCanvas = () => canvas;
+  window.__seekTo = sec => {
+    pause();
+    currentTime = clamp(Number(sec) || 0, 0, DURATION);
+    renderFrame(currentTime);
+    updateUI();
+  };
+  window.__setExportMode = enabled => {
+    if (enabled) {
+      controls.classList.add('hidden');
+      startOverlay.classList.add('hidden');
+    } else {
+      controls.classList.remove('hidden');
+    }
+  };
+  window.__renderAudio = async (sampleRate = 44100) => {
+    const pcm = generateTrackPCM(sampleRate);
+    return encodeWAV(pcm, sampleRate);
+  };
+
+  // 首帧预览渲染
+  renderFrame(0.6);
+  updateUI();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>真正想离开的人，从来不是突然决定的，而是攒够了失望</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #08090C;
+    color: #EAE2D3;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stageWrap {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    max-width: 100vw;
+    max-height: 100vh;
+    aspect-ratio: 9 / 16;
+    background: #0F1014;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    display: block;
+  }
+  #startOverlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(28, 25, 24, 0.92), rgba(10, 11, 15, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 32px;
+    text-align: center;
+    transition: opacity 0.4s ease;
+  }
+  #startOverlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .badge {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: #E5A95D;
+    border: 1px solid rgba(229, 169, 93, 0.4);
+    padding: 6px 16px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .overlay-title {
+    font-size: clamp(22px, 4.5vw, 32px);
+    font-weight: 700;
+    line-height: 1.45;
+    max-width: 580px;
+    margin-bottom: 14px;
+    color: #F4EFE6;
+  }
+  .overlay-sub {
+    font-size: 14px;
+    color: #9A958C;
+    margin-bottom: 34px;
+  }
+  #playStartBtn {
+    background: linear-gradient(135deg, #E5A95D, #C8833B);
+    color: #141210;
+    border: none;
+    padding: 15px 40px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 999px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 30px rgba(229, 169, 93, 0.28);
+    transition: transform 0.15s ease;
+  }
+  #playStartBtn:active { transform: scale(0.96); }
+  #controls {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 480px);
+    background: rgba(18, 20, 26, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(234, 226, 211, 0.14);
+    border-radius: 16px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+    font-size: 12px;
+  }
+  #controls.export-hidden { display: none !important; }
+  .ctrl-btn {
+    background: rgba(229, 169, 93, 0.18);
+    color: #E5A95D;
+    border: 1px solid rgba(229, 169, 93, 0.35);
+    border-radius: 8px;
+    padding: 6px 11px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  #scrubber {
+    flex: 1;
+    accent-color: #E5A95D;
+    cursor: pointer;
+  }
+  #timeLabel {
+    color: #CFC4B0;
+    font-variant-numeric: tabular-nums;
+    min-width: 78px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+</div>
+
+<div id="startOverlay">
+  <div class="badge">深夜情感心理 · 90S 胶片日记</div>
+  <div class="overlay-title">真正想离开的人，<br>从来不是突然决定的，而是攒够了失望</div>
+  <div class="overlay-sub">建议开启声音观看 · 原生音频拟音同步</div>
+  <button id="playStartBtn">点击开启声音并播放</button>
+</div>
+
+<div id="controls">
+  <button id="togglePlayBtn" class="ctrl-btn">播放</button>
+  <input id="scrubber" type="range" min="0" max="90" step="0.05" value="0" />
+  <span id="timeLabel">00:00 / 01:30</span>
+  <button id="muteBtn" class="ctrl-btn">声音</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 1080;
+  const H = 1920;
+  const DURATION = 90.0;
+  const CJK_FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const MONO_FONT = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Noto Sans CJK SC", sans-serif';
+
+  // Skin-A Palette
+  const PAL = {
+    bg: '#0F1014',
+    bgCard: '#171922',
+    bgElevated: '#222530',
+    amber: '#E5A95D',
+    amberBright: '#F5CB86',
+    wine: '#8C2430',
+    wineBright: '#C7404E',
+    wxGreen: '#95EC69',
+    cream: '#EAE2D3',
+    creamWarm: '#DFD2BC',
+    muted: '#7E8596',
+    ink: '#14161C',
+    line: 'rgba(234, 226, 211, 0.14)'
+  };
+
+  function createRNG(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s += 0x6D2B79F5;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = (t) => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBack = (t) => {
+    const x = clamp(t, 0, 1);
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function bakeGrainPattern(seed, baseLight, contrast) {
+    const off = document.createElement('canvas');
+    off.width = 256;
+    off.height = 256;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(256, 256);
+    const d = img.data;
+    const rng = createRNG(seed);
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rng() - 0.5) * contrast;
+      const v = clamp(baseLight + n, 0, 255);
+      d[i] = v;
+      d[i + 1] = clamp(v - 3, 0, 255);
+      d[i + 2] = clamp(v - 8, 0, 255);
+      d[i + 3] = 26;
+    }
+    octx.putImageData(img, 0, 0);
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  const darkGrainPattern = bakeGrainPattern(661029, 128, 120);
+  const paperGrainPattern = bakeGrainPattern(993412, 162, 80);
+
+  const SCENES = [
+    { id: 1,  start: 0.0,  end: 7.5,  tag: '电量耗尽', trans: 'none' },
+    { id: 2,  start: 7.5,  end: 15.0, tag: '攒够失望', trans: 'wipe' },
+    { id: 3,  start: 15.0, end: 22.5, tag: '冰山之下', trans: 'zoom' },
+    { id: 4,  start: 22.5, end: 30.0, tag: '情绪折旧', trans: 'flash' },
+    { id: 5,  start: 30.0, end: 37.5, tag: '心底记账', trans: 'wipe' },
+    { id: 6,  start: 37.5, end: 45.5, tag: '期望消退', trans: 'slide' },
+    { id: 7,  start: 45.5, end: 53.0, tag: '懒得开口', trans: 'zoom' },
+    { id: 8,  start: 53.0, end: 60.5, tag: '最后稻草', trans: 'slide' },
+    { id: 9,  start: 60.5, end: 68.0, tag: '异常平静', trans: 'wipe' },
+    { id: 10, start: 68.0, end: 75.5, tag: '静音转身', trans: 'flash' },
+    { id: 11, start: 75.5, end: 83.0, tag: '温柔自救', trans: 'zoom' },
+    { id: 12, start: 83.0, end: 90.0, tag: '新生晚安', trans: 'slide' }
+  ];
+
+  const SUBTITLES = [
+    { s: 0.2,  e: 2.7,  t: '手机电量从百分百掉到百分之一，' },
+    { s: 2.7,  e: 5.0,  t: '你以为它是突然黑屏关机的吗？' },
+    { s: 5.0,  e: 7.3,  t: '其实它早就悄悄耗尽了所有电。' },
+    { s: 7.6,  e: 10.1, t: '感情里真正想离开的人也是这样。' },
+    { s: 10.1, e: 12.6, t: '从来不是因为某一天突然不爱了，' },
+    { s: 12.6, e: 14.8, t: '而是攒够了数不清的小失望。' },
+    { s: 15.1, e: 17.1, t: '外人看，不过为点小事拌嘴，' },
+    { s: 17.1, e: 18.9, t: '怎么突然就走到了分手？' },
+    { s: 18.9, e: 20.7, t: '只有你自己心里最清楚，' },
+    { s: 20.7, e: 22.3, t: '崩塌其实早就开始了。' },
+    { s: 22.6, e: 25.1, t: '第一次被冷落，你会替他找借口。' },
+    { s: 25.1, e: 27.6, t: '第十次被敷衍，你开始沉默不语。' },
+    { s: 27.6, e: 29.8, t: '每次委屈都在暗暗折旧你的爱。' },
+    { s: 30.1, e: 32.6, t: '心里的那本账，其实每天都在记。' },
+    { s: 32.6, e: 35.1, t: '没接住的眼泪，没回应的分享欲，' },
+    { s: 35.1, e: 37.3, t: '每一笔都在悄悄扣除你的耐心。' },
+    { s: 37.6, e: 39.5, t: '心理学叫它“期望消退”。' },
+    { s: 39.5, e: 41.7, t: '一旦发现沟通和眼泪都没用，' },
+    { s: 41.7, e: 43.9, t: '人就会本能地停止继续求救，' },
+    { s: 43.9, e: 45.3, t: '把所有期待统统关掉。' },
+    { s: 45.6, e: 47.9, t: '最可怕的信号，不是天天吵架，' },
+    { s: 47.9, e: 50.3, t: '而是某天起，你连解释都懒得开口。' },
+    { s: 50.3, e: 52.8, t: '以前打一百字，后来只剩一句随便。' },
+    { s: 53.1, e: 55.7, t: '就像压垮骆驼的最后一根稻草，' },
+    { s: 55.7, e: 57.8, t: '看起来好像轻得微不足道，' },
+    { s: 57.8, e: 60.3, t: '可它底下，早就压了一整座大山。' },
+    { s: 60.6, e: 62.9, t: '所以真正下定决心离开的那天，' },
+    { s: 62.9, e: 65.3, t: '往往安静得连告别都像走个过场。' },
+    { s: 65.3, e: 67.8, t: '没有撕心裂肺，只是轻轻合上书页。' },
+    { s: 68.1, e: 70.6, t: '还在吵闹的人，心里其实都想留。' },
+    { s: 70.6, e: 72.9, t: '真正要走的人，转身都是静音的。' },
+    { s: 72.9, e: 75.3, t: '因为心里的告别，早已演练千遍。' },
+    { s: 75.6, e: 77.3, t: '别把委屈沉默当成懂事，' },
+    { s: 77.3, e: 79.4, t: '若一段关系总让你独自流泪，' },
+    { s: 79.4, e: 81.1, t: '攒够失望后的果断转身，' },
+    { s: 81.1, e: 82.8, t: '其实是一场温柔的自救。' },
+    { s: 83.1, e: 85.0, t: '告别消耗，去拥抱新的光。' },
+    { s: 85.0, e: 86.8, t: '愿你往后，被稳稳地偏爱，' },
+    { s: 86.8, e: 88.3, t: '再也不用攒失望，晚安。' }
+  ];
+
+  // =========================================================
+  // Reusable UI & Illustration Component Library (Zero shadowBlur)
+  // =========================================================
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function fillRoundRect(c, x, y, w, h, r, fill) {
+    roundRectPath(c, x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  function strokeRoundRect(c, x, y, w, h, r, stroke, lw = 2) {
+    roundRectPath(c, x, y, w, h, r);
+    c.strokeStyle = stroke;
+    c.lineWidth = lw;
+    c.stroke();
+  }
+
+  function drawSoftShadowRect(c, x, y, w, h, r, dx = 0, dy = 16, alpha = 0.35) {
+    fillRoundRect(c, x + dx - 8, y + dy - 4, w + 16, h + 16, r + 8, `rgba(0,0,0,${alpha * 0.45})`);
+    fillRoundRect(c, x + dx, y + dy, w, h, r, `rgba(0,0,0,${alpha})`);
+  }
+
+  function drawWeChatBubble(c, x, y, w, h, text, isGreen, tailRight, fontSize = 34) {
+    const bg = isGreen ? PAL.wxGreen : '#262A34';
+    const fg = isGreen ? PAL.ink : PAL.cream;
+    drawSoftShadowRect(c, x, y, w, h, 18, 0, 10, 0.32);
+    fillRoundRect(c, x, y, w, h, 18, bg);
+    c.beginPath();
+    if (tailRight) {
+      c.moveTo(x + w - 2, y + 26);
+      c.lineTo(x + w + 16, y + 36);
+      c.lineTo(x + w - 2, y + 48);
+    } else {
+      c.moveTo(x + 2, y + 26);
+      c.lineTo(x - 16, y + 36);
+      c.lineTo(x + 2, y + 48);
+    }
+    c.closePath();
+    c.fillStyle = bg;
+    c.fill();
+    if (text) {
+      c.fillStyle = fg;
+      c.font = `600 ${fontSize}px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(text, x + 28, y + h / 2 + 2);
+    }
+  }
+
+  function drawStamp(c, x, y, text, color, rotDeg = -10, scale = 1, w = 230, h = 84) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((rotDeg * Math.PI) / 180);
+    c.scale(scale, scale);
+    strokeRoundRect(c, -w / 2, -h / 2, w, h, 10, color, 5);
+    strokeRoundRect(c, -w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 6, color, 2);
+    c.fillStyle = color;
+    c.font = `800 34px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, 0, 2);
+    c.restore();
+  }
+
+  function drawBackground(c, warmGlowY = 780, glowAlpha = 0.14) {
+    c.fillStyle = PAL.bg;
+    c.fillRect(0, 0, W, H);
+    const g = c.createRadialGradient(W / 2, warmGlowY, 30, W / 2, warmGlowY, 820);
+    g.addColorStop(0, `rgba(229, 169, 93, ${glowAlpha})`);
+    g.addColorStop(0.55, `rgba(140, 36, 48, ${glowAlpha * 0.35})`);
+    g.addColorStop(1, 'rgba(15, 16, 20, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+  }
+
+  function drawFilmOverlay(c, isLightPoster = false) {
+    c.save();
+    c.fillStyle = isLightPoster ? paperGrainPattern : darkGrainPattern;
+    c.fillRect(0, 0, W, H);
+    const vig = c.createRadialGradient(W / 2, H / 2, W * 0.35, W / 2, H / 2, H * 0.65);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, isLightPoster ? 'rgba(20,16,12,0.26)' : 'rgba(5,6,9,0.58)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+
+  function drawTopHUD(c, sceneIdx, tag, globalT, isLight) {
+    c.fillStyle = isLight ? 'rgba(20,22,28,0.12)' : 'rgba(234,226,211,0.1)';
+    c.fillRect(0, 0, W, 8);
+    c.fillStyle = isLight ? PAL.wine : PAL.amber;
+    c.fillRect(0, 0, W * (globalT / DURATION), 8);
+
+    const textCol = isLight ? 'rgba(20,22,28,0.72)' : 'rgba(234,226,211,0.72)';
+    const accentCol = isLight ? PAL.wine : PAL.amber;
+    c.save();
+    c.font = `700 26px ${MONO_FONT}`;
+    c.fillStyle = accentCol;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(`${String(sceneIdx).padStart(2, '0')} / 12`, 72, 108);
+
+    c.font = `600 26px ${CJK_FONT}`;
+    c.fillStyle = textCol;
+    c.textAlign = 'right';
+    c.fillText(`# ${tag}`, W - 72, 108);
+
+    c.strokeStyle = isLight ? 'rgba(20,22,28,0.14)' : 'rgba(234,226,211,0.12)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(72, 140);
+    c.lineTo(W - 72, 140);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawSubtitle(c, t) {
+    let active = null;
+    for (let i = 0; i < SUBTITLES.length; i++) {
+      if (t >= SUBTITLES[i].s && t <= SUBTITLES[i].e) {
+        active = SUBTITLES[i];
+        break;
+      }
+    }
+    if (!active) return;
+
+    const fadeIn = clamp((t - active.s) / 0.14, 0, 1);
+    const fadeOut = clamp((active.e - t) / 0.14, 0, 1);
+    const alpha = Math.min(fadeIn, fadeOut);
+
+    c.save();
+    c.globalAlpha = alpha;
+    c.font = `700 40px ${CJK_FONT}`;
+    const textW = c.measureText(active.t).width;
+    const padX = 44;
+    const boxW = Math.min(W - 96, textW + padX * 2);
+    const boxH = 88;
+    const boxX = (W - boxW) / 2;
+    const centerY = 1675;
+    const boxY = centerY - boxH / 2;
+
+    drawSoftShadowRect(c, boxX, boxY, boxW, boxH, 22, 0, 8, 0.45);
+    fillRoundRect(c, boxX, boxY, boxW, boxH, 22, 'rgba(15, 16, 20, 0.86)');
+    strokeRoundRect(c, boxX, boxY, boxW, boxH, 22, 'rgba(229, 169, 93, 0.36)', 2);
+
+    c.fillStyle = '#F7F2E8';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(active.t, W / 2, centerY + 2);
+    c.restore();
+  }
+
+  // =========================================================
+  // 12 Distinct Visual Scenes
+  // =========================================================
+
+  // Scene 1 (0.0-7.5s): Micro-Interaction Close-up — Battery 100% -> 1% -> Blackout Shutdown
+  function renderScene1(c, localT, dur) {
+    const isOff = localT >= 5.2;
+    drawBackground(c, 820, isOff ? 0.04 : 0.16);
+
+    // Phone top display frame
+    const pX = 140, pY = 250, pW = W - 280, pH = 1140;
+    drawSoftShadowRect(c, pX, pY, pW, pH, 54, 0, 26, 0.65);
+    fillRoundRect(c, pX, pY, pW, pH, 54, isOff ? '#090A0D' : '#161821');
+    strokeRoundRect(c, pX, pY, pW, pH, 54, isOff ? '#262934' : 'rgba(229,169,93,0.4)', 4);
+
+    // Draining percentage
+    const drainP = clamp(localT / 4.4, 0, 1);
+    const pct = Math.max(1, Math.round(lerp(100, 1, drainP)));
+    const isLow = pct <= 20;
+
+    if (!isOff) {
+      // Giant Battery Icon in center
+      const bW = 460, bH = 220;
+      const bX = W / 2 - bW / 2 - 14, bY = 660;
+      // Positive cap
+      fillRoundRect(c, bX + bW + 10, bY + 62, 26, 96, 10, isLow ? PAL.wineBright : PAL.cream);
+      // Outer shell
+      fillRoundRect(c, bX, bY, bW, bH, 32, '#0D0F14');
+      strokeRoundRect(c, bX, bY, bW, bH, 32, isLow ? PAL.wineBright : PAL.cream, 8);
+
+      // 5 segmented bars + continuous fill
+      const innerW = (bW - 36) * (pct / 100);
+      const fillCol = pct > 50 ? PAL.wxGreen : (pct > 20 ? PAL.amber : PAL.wineBright);
+      if (innerW > 10) {
+        fillRoundRect(c, bX + 18, bY + 18, innerW, bH - 36, 18, fillCol);
+      }
+
+      // Percentage readout
+      c.fillStyle = isLow ? PAL.wineBright : PAL.cream;
+      c.font = `800 108px ${MONO_FONT}`;
+      c.textAlign = 'center';
+      c.fillText(`${pct}%`, W / 2, 535);
+
+      // Warning popup at 1%
+      if (localT > 3.5) {
+        const blink = Math.sin(localT * 14) > -0.2 ? 1 : 0.4;
+        c.save();
+        c.globalAlpha = blink;
+        fillRoundRect(c, pX + 90, 990, pW - 180, 140, 24, 'rgba(199,64,78,0.22)');
+        strokeRoundRect(c, pX + 90, 990, pW - 180, 140, 24, PAL.wineBright, 3);
+        c.fillStyle = '#FF9AA3';
+        c.font = `700 34px ${CJK_FONT}`;
+        c.fillText('电量严重不足 · 即将关机', W / 2, 1070);
+        c.restore();
+      }
+    } else {
+      // Shutdown spinner / dead battery icon
+      const offT = localT - 5.2;
+      c.save();
+      c.globalAlpha = clamp(offT / 0.4, 0, 1);
+      strokeRoundRect(c, W / 2 - 110, 710, 220, 110, 20, PAL.wineBright, 5);
+      fillRoundRect(c, W / 2 + 114, 742, 16, 46, 6, PAL.wineBright);
+      fillRoundRect(c, W / 2 - 90, 728, 16, 74, 6, PAL.wineBright);
+
+      c.fillStyle = PAL.muted;
+      c.font = `700 36px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.fillText('并非突然熄灭，而是早已耗尽', W / 2, 920);
+      c.restore();
+    }
+  }
+
+  // Scene 2 (7.5-15.0s): Volumetric Tactile Object — Glass Jar Filling Drop by Drop
+  function renderScene2(c, localT, dur) {
+    drawBackground(c, 900, 0.16);
+
+    // Table surface
+    fillRoundRect(c, 90, 1280, W - 180, 34, 17, '#242733');
+
+    // Glass Jar Container
+    const jW = 460, jH = 620;
+    const jX = W / 2 - jW / 2, jY = 660;
+    drawSoftShadowRect(c, jX, jY, jW, jH, 42, 0, 22, 0.5);
+    fillRoundRect(c, jX, jY, jW, jH, 42, 'rgba(26, 29, 38, 0.9)');
+
+    // Rising Wine-Amber Liquid inside jar
+    const fillLevel = easeInOutCubic(clamp(localT / 6.2, 0.12, 0.96));
+    const liqH = (jH - 40) * fillLevel;
+    c.save();
+    roundRectPath(c, jX + 14, jY + 14, jW - 28, jH - 28, 32);
+    c.clip();
+
+    const liqY = jY + jH - 14 - liqH;
+    c.beginPath();
+    c.moveTo(jX, jY + jH);
+    for (let x = jX; x <= jX + jW; x += 12) {
+      const wy = liqY + Math.sin(x * 0.03 + localT * 5) * 9;
+      c.lineTo(x, wy);
+    }
+    c.lineTo(jX + jW, jY + jH);
+    c.closePath();
+    c.fillStyle = fillLevel > 0.7 ? PAL.wine : '#6D232C';
+    c.fill();
+
+    // Top surface highlight on liquid
+    c.strokeStyle = PAL.amber;
+    c.lineWidth = 4;
+    c.beginPath();
+    for (let x = jX; x <= jX + jW; x += 12) {
+      const wy = liqY + Math.sin(x * 0.03 + localT * 5) * 9;
+      if (x === jX) c.moveTo(x, wy);
+      else c.lineTo(x, wy);
+    }
+    c.stroke();
+    c.restore();
+
+    // Jar Glass Outline & Neck Rim
+    strokeRoundRect(c, jX, jY, jW, jH, 42, 'rgba(234,226,211,0.38)', 5);
+    fillRoundRect(c, W / 2 - 170, jY - 46, 340, 52, 14, '#2A2E3B');
+    strokeRoundRect(c, W / 2 - 170, jY - 46, 340, 52, 14, PAL.amber, 3);
+
+    // Falling Droplets every 1.1s
+    const dropCycle = (localT % 1.1) / 1.1;
+    const dropY = lerp(280, liqY, dropCycle * dropCycle);
+    if (dropY < liqY) {
+      c.save();
+      c.translate(W / 2, dropY);
+      c.beginPath();
+      c.moveTo(0, -24);
+      c.bezierCurveTo(20, 4, 20, 24, 0, 24);
+      c.bezierCurveTo(-20, 24, -20, 4, 0, -24);
+      c.fillStyle = PAL.amberBright;
+      c.fill();
+      c.restore();
+    }
+
+    // Label on jar
+    fillRoundRect(c, W / 2 - 140, 910, 280, 120, 16, '#EFE6D5');
+    c.fillStyle = PAL.ink;
+    c.font = `800 36px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('失望收集瓶', W / 2, 958);
+    c.fillStyle = PAL.wine;
+    c.font = `700 28px ${MONO_FONT}`;
+    c.fillText(`${Math.round(fillLevel * 100)} / 100`, W / 2, 1004);
+  }
+
+  // Scene 3 (15.0-22.5s): Diagonal Split Screen — Surface Quarrel vs Iceberg Cracks Below
+  function renderScene3(c, localT, dur) {
+    drawBackground(c, 550, 0.14);
+
+    // Top half: Outsider's shallow perspective
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, 640); c.lineTo(0, 840);
+    c.closePath();
+    c.fillStyle = '#1D202A';
+    c.fill();
+    c.clip();
+
+    c.fillStyle = PAL.muted;
+    c.font = `700 28px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('旁观者视角 · 冰山之上', 92, 235);
+    drawWeChatBubble(c, 130, 310, 440, 96, '怎么为这点小事就分手？', false, false, 32);
+    c.restore();
+
+    // Bottom half: Deep iceberg below surface
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 840); c.lineTo(W, 640); c.lineTo(W, H); c.lineTo(0, H);
+    c.closePath();
+    c.fillStyle = '#12151E';
+    c.fill();
+    c.clip();
+
+    c.strokeStyle = PAL.amber;
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(0, 840); c.lineTo(W, 640);
+    c.stroke();
+
+    // Submerged Iceberg Polygon
+    const iceP = easeOutCubic(clamp((localT - 0.5) / 0.8, 0, 1));
+    c.save();
+    c.translate(W / 2, 1080);
+    c.scale(1, iceP);
+    c.beginPath();
+    c.moveTo(-260, -240);
+    c.lineTo(240, -260);
+    c.lineTo(340, 40);
+    c.lineTo(80, 310);
+    c.lineTo(-190, 260);
+    c.lineTo(-330, -30);
+    c.closePath();
+    c.fillStyle = '#222838';
+    c.fill();
+    c.strokeStyle = PAL.wineBright;
+    c.lineWidth = 4;
+    c.stroke();
+
+    // Animated Red Fracture Lines inside Iceberg
+    if (localT > 1.8) {
+      const crk = clamp((localT - 1.8) / 1.2, 0, 1);
+      c.strokeStyle = PAL.wineBright;
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(-120, -210);
+      c.lineTo(-20, -60 * crk);
+      c.lineTo(95 * crk, 50 * crk);
+      c.lineTo(-40 * crk, 210 * crk);
+      c.moveTo(-20, -60 * crk);
+      c.lineTo(-180 * crk, 40 * crk);
+      c.stroke();
+    }
+
+    c.fillStyle = PAL.amberBright;
+    c.font = `800 42px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('水面之下，早就裂透了', 0, -40);
+    c.restore();
+
+    c.restore();
+  }
+
+  // Scene 4 (22.5-30.0s): Inverted Cream Editorial Poster — "情绪折旧" & 3 Ticket Stubs
+  function renderScene4(c, localT, dur) {
+    c.fillStyle = PAL.cream;
+    c.fillRect(0, 0, W, H);
+    strokeRoundRect(c, 52, 180, W - 104, 1340, 8, 'rgba(20,22,28,0.18)', 2);
+
+    const hP = easeOutCubic(clamp(localT / 0.45, 0, 1));
+    c.save();
+    c.globalAlpha = hP;
+    c.fillStyle = PAL.ink;
+    c.font = `900 108px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('情绪折旧', W / 2, 325);
+    c.fillStyle = PAL.wine;
+    c.font = `700 32px ${MONO_FONT}`;
+    c.fillText('EMOTIONAL DEPRECIATION', W / 2, 410);
+    c.restore();
+
+    // 3 Ticket Stubs illustrating progressive withdrawal
+    const stubs = [
+      { t: 0.6,  y: 500,  num: '第 01 次被冷落', desc: '“他可能太忙了” · 替他找借口', rate: '-15% 爱意', col: PAL.amber },
+      { t: 2.3,  y: 775,  num: '第 10 次被敷衍', desc: '看着屏幕发呆 · 慢慢沉默不语', rate: '-50% 爱意', col: '#B55B3D' },
+      { t: 4.1,  y: 1050, num: '第 99 次委屈',   desc: '不再争吵解释 · 彻底折旧清零', rate: '-100% 归零', col: PAL.wine }
+    ];
+
+    stubs.forEach((st) => {
+      if (localT < st.t) return;
+      const sp = easeOutBack(clamp((localT - st.t) / 0.45, 0, 1));
+      c.save();
+      c.translate(W / 2, st.y + 110);
+      c.scale(sp, sp);
+      const sw = W - 190, sh = 220;
+      drawSoftShadowRect(c, -sw / 2, -sh / 2, sw, sh, 20, 0, 14, 0.16);
+      fillRoundRect(c, -sw / 2, -sh / 2, sw, sh, 20, '#F7F2E8');
+      strokeRoundRect(c, -sw / 2, -sh / 2, sw, sh, 20, PAL.ink, 3.5);
+
+      // Left color tab
+      fillRoundRect(c, -sw / 2, -sh / 2, 24, sh, 10, st.col);
+
+      c.fillStyle = st.col;
+      c.font = `800 32px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.fillText(st.num, -sw / 2 + 56, -40);
+
+      c.fillStyle = PAL.ink;
+      c.font = `700 36px ${CJK_FONT}`;
+      c.fillText(st.desc, -sw / 2 + 56, 36);
+
+      c.fillStyle = PAL.wine;
+      c.font = `800 30px ${MONO_FONT}`;
+      c.textAlign = 'right';
+      c.fillText(st.rate, sw / 2 - 42, -40);
+      c.restore();
+    });
+  }
+
+  // Scene 5 (30.0-37.5s): Tilted Scrapbook Diary Card — Tally Marks ("正"字) Counting Down Patience
+  function renderScene5(c, localT, dur) {
+    drawBackground(c, 830, 0.15);
+
+    const cardSlide = easeOutCubic(clamp(localT / 0.65, 0, 1));
+    c.save();
+    c.translate(W / 2, lerp(1160, 810, cardSlide));
+    c.rotate((-3 * Math.PI) / 180);
+
+    const cw = 820, ch = 940;
+    drawSoftShadowRect(c, -cw / 2, -ch / 2, cw, ch, 22, 10, 22, 0.55);
+    fillRoundRect(c, -cw / 2, -ch / 2, cw, ch, 22, '#EFE6D5');
+    strokeRoundRect(c, -cw / 2, -ch / 2, cw, ch, 22, '#C7B89E', 2);
+
+    // Notebook ruled lines
+    c.strokeStyle = 'rgba(20,22,28,0.08)';
+    c.lineWidth = 1.5;
+    for (let y = -280; y < 380; y += 64) {
+      c.beginPath(); c.moveTo(-360, y); c.lineTo(360, y); c.stroke();
+    }
+
+    c.fillStyle = PAL.ink;
+    c.font = `800 38px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('心底的扣分账本', -340, -355);
+
+    // 2 Rows of Tally Marks ("正") drawing progressively
+    const items = [
+      '没接住的眼泪',
+      '被无视的分享欲',
+      '敷衍的承诺'
+    ];
+    items.forEach((txt, idx) => {
+      const y = -205 + idx * 140;
+      c.fillStyle = '#4A443C';
+      c.font = `700 32px ${CJK_FONT}`;
+      c.textAlign = 'left';
+      c.fillText(`• ${txt}`, -330, y);
+
+      // Draw animated "正" tally mark on right
+      const tP = clamp((localT - (0.6 + idx * 1.1)) / 0.9, 0, 1);
+      if (tP > 0) {
+        drawTallyZheng(c, 220, y - 10, 56, PAL.wineBright, tP);
+      }
+    });
+
+    // Patience Bar draining at bottom of notebook
+    const patP = 1 - easeInOutCubic(clamp((localT - 1.0) / 4.5, 0, 1));
+    c.fillStyle = PAL.ink;
+    c.font = `700 28px ${CJK_FONT}`;
+    c.fillText('剩余耐心值：', -330, 235);
+    fillRoundRect(c, -130, 212, 460, 38, 12, '#D8CCB8');
+    if (patP > 0.02) {
+      fillRoundRect(c, -130, 212, 460 * patP, 38, 12, patP < 0.3 ? PAL.wineBright : PAL.amber);
+    }
+
+    if (localT > 4.6) {
+      drawStamp(c, 120, 355, '耐心已耗尽', PAL.wine, -8, easeOutBack(clamp((localT - 4.6) / 0.4, 0, 1)), 280, 88);
+    }
+    c.restore();
+  }
+
+  function drawTallyZheng(c, cx, cy, size, col, progress) {
+    const strokes = 5;
+    const step = progress * strokes;
+    c.save();
+    c.strokeStyle = col;
+    c.lineWidth = 6;
+    c.lineCap = 'round';
+    const h = size / 2;
+    // 1: Top horizontal
+    if (step > 0) {
+      const p = clamp(step, 0, 1);
+      c.beginPath(); c.moveTo(cx - h, cy - h); c.lineTo(cx - h + size * p, cy - h); c.stroke();
+    }
+    // 2: Center vertical
+    if (step > 1) {
+      const p = clamp(step - 1, 0, 1);
+      c.beginPath(); c.moveTo(cx, cy - h); c.lineTo(cx, cy - h + size * p); c.stroke();
+    }
+    // 3: Middle horizontal right
+    if (step > 2) {
+      const p = clamp(step - 2, 0, 1);
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + h * p, cy); c.stroke();
+    }
+    // 4: Left short vertical
+    if (step > 3) {
+      const p = clamp(step - 3, 0, 1);
+      c.beginPath(); c.moveTo(cx - h * 0.65, cy - h * 0.2); c.lineTo(cx - h * 0.65, cy - h * 0.2 + h * 1.2 * p); c.stroke();
+    }
+    // 5: Bottom horizontal
+    if (step > 4) {
+      const p = clamp(step - 4, 0, 1);
+      c.beginPath(); c.moveTo(cx - h, cy + h); c.lineTo(cx - h + size * p, cy + h); c.stroke();
+    }
+    c.restore();
+  }
+
+  // Scene 6 (37.5-45.5s): Top/Bottom Split Screen — "期望消退" Wall vs Turning Off Expectation Switch
+  function renderScene6(c, localT, dur) {
+    drawBackground(c, 840, 0.14);
+
+    // TOP PANEL: Green crying bubble hitting cold brick wall
+    const topX = 90, topY = 210, topW = W - 180, topH = 440;
+    fillRoundRect(c, topX, topY, topW, topH, 28, '#171922');
+    strokeRoundRect(c, topX, topY, topW, topH, 28, PAL.line, 2);
+
+    c.fillStyle = PAL.amberBright;
+    c.font = `800 34px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('心理学：期望消退 (Extinction)', W / 2, topY + 64);
+
+    // Brick wall on right
+    fillRoundRect(c, topX + topW - 160, topY + 115, 110, 270, 14, '#3A2328');
+    strokeRoundRect(c, topX + topW - 160, topY + 115, 110, 270, 14, PAL.wineBright, 2);
+    c.fillStyle = '#FF9AA3';
+    c.font = `700 26px ${CJK_FONT}`;
+    c.fillText('冷漠', topX + topW - 105, topY + 258);
+
+    // Plea bubble bouncing back harmlessly
+    const bounce = Math.sin(clamp(localT / 2.8, 0, 1) * Math.PI);
+    const bx = topX + 60 + bounce * 260;
+    drawWeChatBubble(c, bx, topY + 200, 320, 94, '我真的很难过…', true, true, 30);
+
+    // BOTTOM PANEL: Turning OFF the Expectation Switch
+    const botX = 90, botY = 700, botW = W - 180, botH = 710;
+    fillRoundRect(c, botX, botY, botW, botH, 28, '#13151C');
+    strokeRoundRect(c, botX, botY, botW, botH, 28, 'rgba(229,169,93,0.32)', 2);
+
+    c.fillStyle = PAL.cream;
+    c.font = `700 38px ${CJK_FONT}`;
+    c.fillText('停止求救，关闭所有期待', W / 2, botY + 100);
+
+    // Giant Tactile Toggle Switch snapping OFF
+    const offP = easeInOutCubic(clamp((localT - 3.2) / 0.8, 0, 1));
+    const swW = 360, swH = 170;
+    const swX = W / 2 - swW / 2, swY = botY + 230;
+    fillRoundRect(c, swX, swY, swW, swH, 85, offP > 0.5 ? '#262A36' : PAL.amber);
+    strokeRoundRect(c, swX, swY, swW, swH, 85, offP > 0.5 ? PAL.muted : PAL.amberBright, 4);
+
+    const knobX = lerp(swX + swW - 85, swX + 85, offP);
+    c.beginPath();
+    c.arc(knobX, swY + 85, 68, 0, Math.PI * 2);
+    c.fillStyle = '#F7F2E8';
+    c.fill();
+
+    c.fillStyle = offP > 0.5 ? PAL.muted : PAL.amberBright;
+    c.font = `800 36px ${MONO_FONT}`;
+    c.fillText(offP > 0.5 ? 'EXPECTATION : OFF' : 'EXPECTATION : ON', W / 2, botY + 510);
+
+    if (offP > 0.8) {
+      c.fillStyle = PAL.wineBright;
+      c.font = `700 30px ${CJK_FONT}`;
+      c.fillText('不再对你抱有任何幻想', W / 2, botY + 590);
+    }
+  }
+
+  // Scene 7 (45.5-53.0s): Micro-Interaction Close-up — 100-Word Explanation vs "随便" & Locked Box
+  function renderScene7(c, localT, dur) {
+    drawBackground(c, 780, 0.14);
+
+    // TOP: "以前" Long paragraph bubble
+    const pX = 100, pW = W - 200;
+    fillRoundRect(c, pX, 230, pW, 430, 28, '#181B24');
+    strokeRoundRect(c, pX, 230, pW, 430, 28, 'rgba(149,236,105,0.3)', 2);
+    c.fillStyle = PAL.amber;
+    c.font = `700 28px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('以前 · 急着解释一百字：', pX + 40, 290);
+
+    fillRoundRect(c, pX + 60, 340, pW - 120, 260, 22, PAL.wxGreen);
+    c.fillStyle = PAL.ink;
+    c.font = `600 28px ${CJK_FONT}`;
+    const lines = [
+      '我不是故意生气的，只是你刚刚',
+      '那样说话让我觉得很委屈，我其实',
+      '只是想听你抱抱我哄哄我而已…'
+    ];
+    lines.forEach((l, i) => c.fillText(l, pX + 94, 405 + i * 58));
+
+    // BOTTOM: "后来" Single cold word "随便" + muted locked input
+    const botSlide = easeOutCubic(clamp((localT - 2.0) / 0.7, 0, 1));
+    c.save();
+    c.globalAlpha = botSlide;
+    fillRoundRect(c, pX, 740, pW, 560, 28, '#14161D');
+    strokeRoundRect(c, pX, 740, pW, 560, 28, PAL.line, 2);
+
+    c.fillStyle = PAL.muted;
+    c.font = `700 28px ${CJK_FONT}`;
+    c.fillText('后来 · 连开口都觉得多余：', pX + 40, 800);
+
+    drawWeChatBubble(c, pX + pW - 260, 865, 200, 94, '随便', true, true, 36);
+
+    // Greyed-out locked input box
+    fillRoundRect(c, pX + 40, 1080, pW - 80, 130, 22, '#0D0E13');
+    strokeRoundRect(c, pX + 40, 1080, pW - 80, 130, 22, '#2B2F3C', 2);
+    c.fillStyle = '#555C6E';
+    c.font = `700 32px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('🔒 已无话可说', W / 2, 1154);
+    c.restore();
+  }
+
+  // Scene 8 (53.0-60.5s): Volumetric Tactile Object — Stone Tower Toppled by a Golden Feather
+  function renderScene8(c, localT, dur) {
+    drawBackground(c, 850, 0.16);
+
+    const dropP = easeInOutCubic(clamp((localT - 1.5) / 1.8, 0, 1));
+    const impact = localT > 3.3;
+    const collapseP = easeInOutCubic(clamp((localT - 3.3) / 1.2, 0, 1));
+
+    // Ground platform
+    fillRoundRect(c, 120, 1280, W - 240, 28, 14, '#272B38');
+
+    // Stack of heavy stone blocks
+    const blocks = [
+      { y: 1120, w: 500, text: '无数次失望与忍让', rot: -12, dx: -90 },
+      { y: 970,  w: 440, text: '“他应该会改吧”',   rot: 16,  dx: 110 },
+      { y: 820,  w: 390, text: '“最后一次原谅”',   rot: -24, dx: -140 },
+      { y: 670,  w: 340, text: '独自吞下的委屈',   rot: 32,  dx: 150 }
+    ];
+
+    blocks.forEach((b) => {
+      c.save();
+      c.translate(W / 2 + b.dx * collapseP, b.y + 70 + collapseP * 120);
+      c.rotate((b.rot * collapseP * Math.PI) / 180);
+      drawSoftShadowRect(c, -b.w / 2, -62, b.w, 124, 18, 0, 14, 0.45);
+      fillRoundRect(c, -b.w / 2, -62, b.w, 124, 18, '#282C39');
+      strokeRoundRect(c, -b.w / 2, -62, b.w, 124, 18, '#464C61', 3);
+      c.fillStyle = PAL.cream;
+      c.font = `700 30px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(b.text, 0, 2);
+      c.restore();
+    });
+
+    // Tiny Golden Straw / Feather floating down onto the top block
+    const featherY = lerp(260, 565, dropP) + collapseP * 180;
+    const featherX = W / 2 + Math.sin(dropP * 6) * 40 * (1 - dropP);
+    c.save();
+    c.translate(featherX, featherY);
+    c.rotate(-0.2 + collapseP * 0.7);
+    c.beginPath();
+    c.ellipse(0, 0, 72, 16, 0, 0, Math.PI * 2);
+    c.fillStyle = PAL.amberBright;
+    c.fill();
+    c.strokeStyle = PAL.ink;
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-85, 0); c.lineTo(75, 0); c.stroke();
+    c.restore();
+
+    if (impact) {
+      const a = clamp((localT - 3.3) / 0.5, 0, 1);
+      c.save();
+      c.globalAlpha = a;
+      c.fillStyle = PAL.amber;
+      c.font = `800 40px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.fillText('底下早就压着一座大山', W / 2, 340);
+      c.restore();
+    }
+  }
+
+  // Scene 9 (60.5-68.0s): Tilted Journal Card — Turning Over Tear-Stained Page to Clean Calm Page
+  function renderScene9(c, localT, dur) {
+    drawBackground(c, 820, 0.14);
+
+    const turnP = easeInOutCubic(clamp((localT - 1.6) / 1.8, 0, 1));
+
+    c.save();
+    c.translate(W / 2, 810);
+    c.rotate((-2.5 * Math.PI) / 180);
+
+    const cw = 800, ch = 960;
+    drawSoftShadowRect(c, -cw / 2, -ch / 2, cw, ch, 24, 0, 24, 0.55);
+    // New clean page underneath
+    fillRoundRect(c, -cw / 2, -ch / 2, cw, ch, 24, '#EFE6D5');
+    strokeRoundRect(c, -cw / 2, -ch / 2, cw, ch, 24, '#C7B89E', 2);
+
+    c.fillStyle = PAL.ink;
+    c.font = `800 54px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('异常平静', 0, -60);
+    c.fillStyle = PAL.wine;
+    c.font = `600 34px ${CJK_FONT}`;
+    c.fillText('没有撕心裂肺 · 只是合上书页', 0, 30);
+
+    // Old stormy page closing/turning away to the left
+    if (turnP < 0.99) {
+      c.save();
+      c.translate(-cw / 2, 0);
+      c.scale(1 - turnP, 1);
+      c.translate(cw / 2, 0);
+      fillRoundRect(c, -cw / 2, -ch / 2, cw, ch, 24, '#241B1E');
+      strokeRoundRect(c, -cw / 2, -ch / 2, cw, ch, 24, PAL.wine, 3);
+      c.fillStyle = 'rgba(234,226,211,0.5)';
+      c.font = `700 38px ${CJK_FONT}`;
+      c.fillText('过去的眼泪与争吵', 0, -40);
+      c.restore();
+    }
+
+    if (localT > 3.6) {
+      drawStamp(c, 0, 240, '告别走个过场', PAL.amber, -4, easeOutBack(clamp((localT - 3.6) / 0.45, 0, 1)), 340, 88);
+    }
+
+    c.restore();
+  }
+
+  // Scene 10 (68.0-75.5s): Interactive Contrast Card — Noisy Lingering vs Silent Departure
+  function renderScene10(c, localT, dur) {
+    drawBackground(c, 800, 0.16);
+
+    const cardW = W - 180;
+    // TOP CARD: Still Arguing = Still Wants to Stay (Fading out)
+    const fadeOld = 1 - clamp((localT - 2.2) / 1.5, 0, 0.55);
+    c.save();
+    c.globalAlpha = fadeOld;
+    fillRoundRect(c, 90, 250, cardW, 380, 28, '#1A1C24');
+    strokeRoundRect(c, 90, 250, cardW, 380, 28, PAL.wineBright, 2);
+    c.fillStyle = '#FF9AA3';
+    c.font = `800 36px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('还在吵闹挽留的人：', 140, 335);
+    c.fillStyle = PAL.cream;
+    c.font = `700 44px ${CJK_FONT}`;
+    c.fillText('声音很大，其实都想留下来', 140, 445);
+    c.restore();
+
+    // BOTTOM CARD: Real Departure = Muted Turnaround
+    const slideIn = easeOutBack(clamp((localT - 1.4) / 0.65, 0, 1));
+    c.save();
+    c.translate(0, (1 - slideIn) * 180);
+    c.globalAlpha = clamp(slideIn, 0, 1);
+
+    drawSoftShadowRect(c, 90, 710, cardW, 640, 32, 0, 22, 0.55);
+    fillRoundRect(c, 90, 710, cardW, 640, 32, '#161A24');
+    strokeRoundRect(c, 90, 710, cardW, 640, 32, PAL.amber, 3);
+
+    c.fillStyle = PAL.amberBright;
+    c.font = `800 40px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('真正要离开的人：', 140, 805);
+    c.fillStyle = PAL.cream;
+    c.font = `800 50px ${CJK_FONT}`;
+    c.fillText('连转身都是静音的', 140, 900);
+
+    // Minimalist Muted Speaker + Moving Suitcase Track
+    const moveX = lerp(180, 760, easeInOutCubic(clamp((localT - 2.6) / 3.2, 0, 1)));
+    fillRoundRect(c, 140, 1140, cardW - 100, 10, 5, '#2A3040');
+    // Suitcase icon gliding cleanly right
+    c.save();
+    c.translate(moveX, 1085);
+    fillRoundRect(c, -45, -45, 90, 84, 14, PAL.amber);
+    strokeRoundRect(c, -20, -68, 40, 26, 8, PAL.cream, 5);
+    c.restore();
+
+    fillRoundRect(c, 140, 1210, 340, 70, 35, 'rgba(229,169,93,0.16)');
+    c.fillStyle = PAL.amberBright;
+    c.font = `700 28px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('🔇 心底已演练过千遍告别', 310, 1254);
+
+    c.restore();
+  }
+
+  // Scene 11 (75.5-83.0s): Inverted Cream Editorial Poster — Door Opening to Warm Sunlight
+  function renderScene11(c, localT, dur) {
+    c.fillStyle = '#EBDDC7';
+    c.fillRect(0, 0, W, H);
+
+    c.fillStyle = PAL.ink;
+    c.font = `900 70px ${CJK_FONT}`;
+    c.textAlign = 'center';
+    c.fillText('别把委屈沉默当成懂事', W / 2, 290);
+    c.fillStyle = PAL.wine;
+    c.fillText('果断转身是温柔的自救', W / 2, 388);
+
+    // Open Doorway Illustration with Golden Sunlight Beam
+    const openP = easeInOutCubic(clamp((localT - 0.8) / 2.0, 0, 1));
+    const doorX = W / 2 - 190, doorY = 510, doorW = 380, doorH = 680;
+
+    // Bright morning light inside frame
+    const sun = c.createRadialGradient(W / 2, doorY + 260, 20, W / 2, doorY + 340, 460);
+    sun.addColorStop(0, '#FFF6E0');
+    sun.addColorStop(0.5, PAL.amberBright);
+    sun.addColorStop(1, 'rgba(229,169,93,0)');
+    fillRoundRect(c, doorX, doorY, doorW, doorH, 14, '#F5CB86');
+    c.save();
+    roundRectPath(c, doorX, doorY, doorW, doorH, 14);
+    c.clip();
+    c.fillStyle = sun;
+    c.fillRect(doorX, doorY, doorW, doorH);
+    c.restore();
+    strokeRoundRect(c, doorX, doorY, doorW, doorH, 14, PAL.ink, 6);
+
+    // Swinging wooden door panel
+    c.save();
+    c.translate(doorX, doorY);
+    c.scale(1 - openP * 0.72, 1);
+    fillRoundRect(c, 0, 0, doorW, doorH, 10, '#342621');
+    strokeRoundRect(c, 28, 34, doorW - 56, 260, 8, '#544038', 3);
+    strokeRoundRect(c, 28, 330, doorW - 56, 290, 8, '#544038', 3);
+    // Brass doorknob
+    c.beginPath();
+    c.arc(doorW - 44, doorH / 2, 16, 0, Math.PI * 2);
+    c.fillStyle = PAL.amberBright;
+    c.fill();
+    c.restore();
+
+    if (localT > 3.8) {
+      const mP = easeOutBack(clamp((localT - 3.8) / 0.45, 0, 1));
+      c.save();
+      c.translate(W / 2, 1340);
+      c.scale(mP, mP);
+      fillRoundRect(c, -350, -56, 700, 112, 20, PAL.ink);
+      c.fillStyle = PAL.amberBright;
+      c.font = `800 42px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('允许自己离开消耗你的关系', 0, 2);
+      c.restore();
+    }
+  }
+
+  // Scene 12 (83.0-90.0s): Cozy Morning-Lit Desk, Closed Diary & Wine-Red Wax Seal Stamp
+  function renderScene12(c, localT, dur) {
+    c.fillStyle = '#120F0E';
+    c.fillRect(0, 0, W, H);
+    const lamp = c.createRadialGradient(W / 2, 640, 40, W / 2, 740, 840);
+    lamp.addColorStop(0, 'rgba(245, 203, 134, 0.38)');
+    lamp.addColorStop(0.5, 'rgba(229, 169, 93, 0.14)');
+    lamp.addColorStop(1, 'rgba(15, 12, 11, 0)');
+    c.fillStyle = lamp;
+    c.fillRect(0, 0, W, H);
+
+    // Desk Closed Diary / Fresh Letter Card
+    const bx = 130, by = 360, bw = 820, bh = 960;
+    drawSoftShadowRect(c, bx, by, bw, bh, 26, 0, 24, 0.65);
+    fillRoundRect(c, bx, by, bw, bh, 26, '#241C1A');
+    strokeRoundRect(c, bx, by, bw, bh, 26, 'rgba(229,169,93,0.4)', 2.5);
+    fillRoundRect(c, bx + 36, by + 36, bw - 72, bh - 72, 16, '#EAE0CF');
+
+    // Warm Mug & Coaster (Top Right)
+    c.save();
+    c.translate(755, 565);
+    c.beginPath(); c.arc(0, 0, 108, 0, Math.PI * 2); c.fillStyle = '#3B2B25'; c.fill();
+    c.beginPath(); c.arc(0, 0, 86, 0, Math.PI * 2); c.fillStyle = '#DFD2BC'; c.fill();
+    c.beginPath(); c.arc(0, 0, 68, 0, Math.PI * 2); c.fillStyle = '#6A3E26'; c.fill();
+    for (let s = 0; s < 3; s++) {
+      const sy = ((localT * 32 + s * 40) % 110);
+      const sa = 1 - sy / 110;
+      c.beginPath();
+      c.arc(-18 + s * 18 + Math.sin(localT * 2 + s) * 8, -20 - sy, 12, 0, Math.PI * 2);
+      c.fillStyle = `rgba(255, 250, 240, ${sa * 0.25})`;
+      c.fill();
+    }
+    c.restore();
+
+    // Warm Amber Sun Emblem on Letter (Left)
+    c.save();
+    c.translate(360, 660);
+    c.beginPath(); c.arc(0, 0, 118, 0, Math.PI * 2); c.fillStyle = 'rgba(229,169,93,0.22)'; c.fill();
+    c.beginPath(); c.arc(0, 0, 74, 0, Math.PI * 2); c.fillStyle = PAL.amber; c.fill();
+    c.restore();
+
+    // Closing Text
+    c.fillStyle = PAL.ink;
+    c.font = `800 44px ${CJK_FONT}`;
+    c.textAlign = 'left';
+    c.fillText('告别消耗，拥抱新光', 210, 1165);
+    c.fillStyle = PAL.wine;
+    c.font = `700 34px ${CJK_FONT}`;
+    c.fillText('往后被稳稳偏爱 · 晚安', 210, 1225);
+
+    // Wine-red Wax Seal Stamp at 86.4s (localT = 3.4s)
+    if (localT >= 3.4) {
+      const sealP = easeOutBack(clamp((localT - 3.4) / 0.45, 0, 1));
+      c.save();
+      c.translate(765, 1175);
+      c.scale(sealP, sealP);
+      c.beginPath();
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        const rad = 82 + ((a % 2 === 0) ? 7 : -4);
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (a === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fillStyle = PAL.wine;
+      c.fill();
+      c.beginPath();
+      c.arc(0, 0, 62, 0, Math.PI * 2);
+      c.strokeStyle = PAL.amber;
+      c.lineWidth = 3;
+      c.stroke();
+
+      c.fillStyle = PAL.amberBright;
+      c.font = `800 32px ${CJK_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('新生', 0, -14);
+      c.font = `600 20px ${MONO_FONT}`;
+      c.fillText('GOODNIGHT', 0, 24);
+      c.restore();
+    }
+  }
+
+  const SCENE_RENDERERS = [
+    renderScene1, renderScene2, renderScene3, renderScene4,
+    renderScene5, renderScene6, renderScene7, renderScene8,
+    renderScene9, renderScene10, renderScene11, renderScene12
+  ];
+
+  function renderSceneWithIndex(idx, t) {
+    const s = SCENES[idx];
+    const localT = clamp(t - s.start, 0, s.end - s.start);
+    SCENE_RENDERERS[idx](ctx, localT, s.end - s.start);
+  }
+
+  function renderFrame(t) {
+    const time = clamp(t, 0, DURATION);
+
+    let idx = SCENES.length - 1;
+    for (let i = 0; i < SCENES.length; i++) {
+      if (time < SCENES[i].end) {
+        idx = i;
+        break;
+      }
+    }
+    const curr = SCENES[idx];
+    const localT = time - curr.start;
+    const transDur = 0.42;
+
+    if (idx > 0 && localT < transDur) {
+      const p = easeInOutCubic(localT / transDur);
+      const tType = curr.trans;
+
+      if (tType === 'wipe') {
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        const edge = lerp(-320, W + 320, p);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(edge, 0);
+        ctx.lineTo(edge - 260, H);
+        ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.clip();
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = PAL.amber;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(edge, 0);
+        ctx.lineTo(edge - 260, H);
+        ctx.stroke();
+        ctx.restore();
+      } else if (tType === 'zoom') {
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        ctx.globalAlpha = p;
+        ctx.translate(W / 2, H / 2);
+        const sc = lerp(1.14, 1.0, p);
+        ctx.scale(sc, sc);
+        ctx.translate(-W / 2, -H / 2);
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+      } else if (tType === 'flash') {
+        if (p < 0.45) {
+          renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        } else {
+          renderSceneWithIndex(idx, time);
+        }
+        const flashA = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+        ctx.fillStyle = `rgba(244, 232, 210, ${clamp(flashA, 0, 1) * 0.85})`;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        renderSceneWithIndex(idx - 1, curr.start - 0.01);
+        ctx.save();
+        ctx.translate(lerp(W, 0, p), 0);
+        renderSceneWithIndex(idx, time);
+        ctx.restore();
+      }
+    } else {
+      renderSceneWithIndex(idx, time);
+    }
+
+    const isLightPoster = (curr.id === 4 || curr.id === 11);
+    drawFilmOverlay(ctx, isLightPoster);
+    drawTopHUD(ctx, curr.id, curr.tag, time, isLightPoster);
+    drawSubtitle(ctx, time);
+
+    if (time > DURATION - 0.7) {
+      const f = clamp((time - (DURATION - 0.7)) / 0.7, 0, 1);
+      ctx.fillStyle = `rgba(8, 9, 12, ${f * 0.88})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================
+  // Procedural BGM + Scene-Aligned Foley Audio (Deterministic)
+  // =========================================================
+  function generateTrackPCM(sampleRate = 44100) {
+    const totalSamples = Math.ceil(DURATION * sampleRate);
+    const pcm = new Float32Array(totalSamples);
+    const rng = createRNG(419082);
+
+    // Late-Night Felt Piano Progression: Am9 -> Fmaj9 -> Cmaj9 -> G6
+    const chords = [
+      [110.00, 164.81, 220.00, 246.94, 261.63], // Am9
+      [87.31,  130.81, 174.61, 220.00, 261.63], // Fmaj9
+      [130.81, 196.00, 246.94, 293.66, 329.63], // Cmaj9
+      [98.00,  146.83, 196.00, 246.94, 329.63]  // G6
+    ];
+
+    const chordDur = 3.75;
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      const chordIdx = Math.floor(t / chordDur) % chords.length;
+      const localChordT = t % chordDur;
+      const freqs = chords[chordIdx];
+
+      const env = Math.min(1, localChordT / 0.08) * Math.exp(-localChordT * 0.42);
+      let sample = 0;
+      for (let k = 0; k < freqs.length; k++) {
+        const f = freqs[k];
+        sample += Math.sin(2 * Math.PI * f * t) * (k === 0 ? 0.24 : 0.11);
+        sample += Math.sin(2 * Math.PI * f * 2 * t) * 0.024 * Math.exp(-localChordT * 1.4);
+      }
+
+      const crackle = (rng() > 0.9965) ? (rng() - 0.5) * 0.055 : 0;
+      const hiss = (rng() - 0.5) * 0.004;
+      const masterEnv = Math.min(1, t / 0.6) * Math.min(1, (DURATION - t) / 1.8);
+      pcm[i] = (sample * env * 0.34 + crackle + hiss) * masterEnv;
+    }
+
+    function addTap(startTime, freq, dur, amp, sweep = 0.5) {
+      const s0 = Math.floor(startTime * sampleRate);
+      const len = Math.floor(dur * sampleRate);
+      for (let j = 0; j < len && s0 + j < totalSamples; j++) {
+        if (s0 + j < 0) continue;
+        const dt = j / sampleRate;
+        const f = freq * (1 - sweep * (dt / dur));
+        const e = Math.exp(-dt / (dur * 0.25));
+        pcm[s0 + j] += (Math.sin(2 * Math.PI * f * dt) + (rng() - 0.5) * 0.25) * e * amp;
+      }
+    }
+
+    function addNoiseBurst(startTime, dur, amp) {
+      const s0 = Math.floor(startTime * sampleRate);
+      const len = Math.floor(dur * sampleRate);
+      let lp = 0;
+      for (let j = 0; j < len && s0 + j < totalSamples; j++) {
+        if (s0 + j < 0) continue;
+        const dt = j / sampleRate;
+        const e = Math.sin((dt / dur) * Math.PI);
+        lp = lp * 0.72 + (rng() - 0.5) * 0.28;
+        pcm[s0 + j] += lp * e * amp;
+      }
+    }
+
+    // S1: Low battery beep (3.5s) + Shutdown power-down sweep (5.2s)
+    addTap(3.5, 980, 0.08, 0.20, 0.1);
+    addTap(5.2, 320, 0.32, 0.32, 0.75);
+
+    // S2: Water droplets dripping into glass jar
+    for (let d = 0; d < 5; d++) {
+      addTap(8.4 + d * 1.1, 1150, 0.06, 0.18, -0.35);
+    }
+
+    // S3: Iceberg crack sound at 16.8s
+    addNoiseBurst(16.8, 0.26, 0.28);
+    addTap(16.9, 130, 0.28, 0.34, 0.55);
+
+    // S4: Three ticket stub stamps (23.1, 24.8, 26.6s)
+    addTap(23.1, 160, 0.18, 0.30, 0.5);
+    addTap(24.8, 150, 0.18, 0.32, 0.5);
+    addTap(26.6, 130, 0.24, 0.38, 0.6);
+
+    // S5: Pen tally scribbles + stamp (34.6s)
+    addNoiseBurst(30.8, 0.32, 0.16);
+    addNoiseBurst(32.0, 0.32, 0.16);
+    addTap(34.6, 145, 0.20, 0.34, 0.55);
+
+    // S6: Switch snapping OFF (40.7s)
+    addTap(40.7, 360, 0.09, 0.32, 0.55);
+
+    // S7: Silent lock click (48.0s)
+    addTap(48.0, 620, 0.06, 0.20, 0.4);
+
+    // S8: Stone tower collapse rumble at 56.3s
+    addNoiseBurst(56.3, 0.55, 0.32);
+    addTap(56.3, 92, 0.40, 0.42, 0.6);
+
+    // S9: Calm book page turn (62.2s) + Stamp (64.1s)
+    addNoiseBurst(62.2, 0.35, 0.22);
+    addTap(64.1, 170, 0.18, 0.28, 0.5);
+
+    // S10: Card slide & quiet luggage glide (69.4s)
+    addNoiseBurst(69.4, 0.28, 0.20);
+
+    // S11: Wooden door latch opening to morning light (76.3s) + Warm chime (79.3s)
+    addTap(76.3, 440, 0.10, 0.24, -0.2);
+    addTap(79.3, 1046.5, 0.42, 0.20, 0.0);
+
+    // S12: Final wine-red wax seal stamp (86.4s)
+    addTap(86.4, 110, 0.36, 0.48, 0.6);
+
+    for (let i = 0; i < totalSamples; i++) {
+      pcm[i] = Math.tanh(pcm[i] * 0.92);
+    }
+    return pcm;
+  }
+
+  // =========================================================
+  // Playback State, Web Audio Engine & Export Hooks
+  // =========================================================
+  let currentTime = 0;
+  let isPlaying = false;
+  let isMuted = false;
+  let isExportMode = false;
+  let lastRafTs = 0;
+  let rafId = null;
+
+  let audioCtx = null;
+  let audioBuffer = null;
+  let audioSource = null;
+  let gainNode = null;
+  let audioPlayStartCtxTime = 0;
+  let audioPlayOffset = 0;
+
+  const startOverlay = document.getElementById('startOverlay');
+  const playStartBtn = document.getElementById('playStartBtn');
+  const controlsEl = document.getElementById('controls');
+  const togglePlayBtn = document.getElementById('togglePlayBtn');
+  const scrubber = document.getElementById('scrubber');
+  const timeLabel = document.getElementById('timeLabel');
+  const muteBtn = document.getElementById('muteBtn');
+
+  function formatTime(sec) {
+    const s = Math.floor(clamp(sec, 0, DURATION));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    scrubber.value = currentTime.toFixed(2);
+    timeLabel.textContent = `${formatTime(currentTime)} / 01:30`;
+    togglePlayBtn.textContent = isPlaying ? '暂停' : '播放';
+    muteBtn.textContent = isMuted ? '静音' : '声音';
+  }
+
+  function ensureAudioInit() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = isMuted ? 0 : 1;
+      gainNode.connect(audioCtx.destination);
+
+      const pcm = generateTrackPCM(audioCtx.sampleRate);
+      audioBuffer = audioCtx.createBuffer(1, pcm.length, audioCtx.sampleRate);
+      audioBuffer.copyToChannel(pcm, 0);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function stopAudioSource() {
+    if (audioSource) {
+      try { audioSource.stop(); } catch (_) {}
+      audioSource.disconnect();
+      audioSource = null;
+    }
+  }
+
+  function startAudioAt(offsetSec) {
+    if (!audioCtx || !audioBuffer) return;
+    stopAudioSource();
+    audioSource = audioCtx.createBufferSource();
+    audioSource.buffer = audioBuffer;
+    audioSource.connect(gainNode);
+    audioPlayOffset = clamp(offsetSec, 0, DURATION - 0.05);
+    audioPlayStartCtxTime = audioCtx.currentTime;
+    audioSource.start(0, audioPlayOffset);
+  }
+
+  function play() {
+    if (currentTime >= DURATION - 0.05) {
+      currentTime = 0;
+    }
+    ensureAudioInit();
+    isPlaying = true;
+    startOverlay.classList.add('hidden');
+    startAudioAt(currentTime);
+    lastRafTs = performance.now();
+    updateUI();
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    isPlaying = false;
+    stopAudioSource();
+    updateUI();
+  }
+
+  function tick(now) {
+    rafId = null;
+    if (isPlaying) {
+      if (audioCtx && audioSource) {
+        currentTime = audioPlayOffset + (audioCtx.currentTime - audioPlayStartCtxTime);
+      } else {
+        currentTime += (now - lastRafTs) / 1000;
+      }
+      lastRafTs = now;
+
+      if (currentTime >= DURATION) {
+        currentTime = DURATION;
+        pause();
+      }
+      renderFrame(currentTime);
+      updateUI();
+      if (isPlaying) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+  }
+
+  playStartBtn.addEventListener('click', () => play());
+  togglePlayBtn.addEventListener('click', () => isPlaying ? pause() : play());
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (gainNode) gainNode.gain.value = isMuted ? 0 : 1;
+    updateUI();
+  });
+
+  scrubber.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    currentTime = clamp(val, 0, DURATION);
+    if (isPlaying) startAudioAt(currentTime);
+    renderFrame(currentTime);
+    updateUI();
+  });
+
+  window.__duration = DURATION;
+  window.__getCanvas = () => canvas;
+  window.__setExportMode = (flag) => {
+    isExportMode = Boolean(flag);
+    if (isExportMode) {
+      pause();
+      startOverlay.classList.add('hidden');
+      controlsEl.classList.add('export-hidden');
+    } else {
+      controlsEl.classList.remove('export-hidden');
+    }
+  };
+  window.__seekTo = (timeSec) => {
+    currentTime = clamp(Number(timeSec) || 0, 0, DURATION);
+    if (isPlaying && !isExportMode) {
+      startAudioAt(currentTime);
+    }
+    renderFrame(currentTime);
+    updateUI();
+  };
+  window.__renderAudio = (sampleRate = 44100) => {
+    return generateTrackPCM(sampleRate);
+  };
+
+  renderFrame(0);
+  updateUI();
+})();
+</script>
+</body>
+</html>
