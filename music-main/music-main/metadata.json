@@ -1,0 +1,6 @@
+{
+  "name": "音律工坊 Kinetic Foundry",
+  "description": "高自由度声光物理沙盒与机关挑战工坊 — 自由绘制导轨、布置音律鼓点、引力井与虫洞，实时合成物理共鸣乐章。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
