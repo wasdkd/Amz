@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>天秤座树洞图文生成器 // 12套模板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #121110;
+    color: #F3ECE1;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 12px 12px 42px;
+  }
+  .app {
+    max-width: 980px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; gap: 12px; }
+    .preview-col { order: -1; }
+  }
+
+  .header-bar {
+    max-width: 980px;
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #1D1A17;
+    border: 1px solid #332E29;
+    border-radius: 14px;
+  }
+  .header-title { font-size: 15px; font-weight: 800; color: #E6B16A; }
+  .header-sub { font-size: 11px; color: #998F84; margin-top: 2px; }
+
+  .card-panel {
+    background: #1B1917;
+    border: 1px solid #2F2A25;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sec-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #E6B16A;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .q-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.1s;
+    touch-action: manipulation;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-gold { background: #E6B16A; color: #161310; }
+  .btn-dark { background: #2A2521; color: #EDE3D2; border: 1px solid #403831; }
+  .btn-wine { background: #B8423F; color: #FFFFFF; }
+  .btn-green { background: #2E6B4E; color: #E6F9EE; }
+
+  textarea, input, select {
+    width: 100%;
+    background: #11100F;
+    border: 1px solid #3C352E;
+    color: #F5EFE6;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  textarea { min-height: 88px; line-height: 1.5; resize: vertical; }
+  textarea:focus, input:focus, select:focus { border-color: #E6B16A; }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field-wrap { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #A69C90; }
+
+  /* 12 Templates Grid */
+  .tpl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .tpl-btn {
+    padding: 9px 6px;
+    border-radius: 10px;
+    background: #25211D;
+    color: #CFC5B9;
+    border: 1px solid #39332C;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .tpl-btn.active {
+    background: #E6B16A;
+    color: #161310;
+    border-color: #E6B16A;
+    font-weight: 800;
+  }
+
+  /* Preview Column */
+  .preview-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .canvas-frame {
+    width: 100%;
+    max-width: 340px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #38322B;
+    background: #0D0C0B;
+  }
+  @media (min-width: 821px) {
+    .canvas-frame { max-width: 400px; }
+  }
+  canvas { display: block; width: 100%; height: auto; }
+
+  .action-row {
+    width: 100%;
+    max-width: 340px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  @media (min-width: 821px) {
+    .action-row { max-width: 400px; }
+  }
+
+  /* Mobile Save Sheet Modal */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 7, 6, 0.9);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 99;
+    gap: 12px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal-tip {
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFE17D;
+    text-align: center;
+  }
+  .modal-img {
+    max-width: 92vw;
+    max-height: 74vh;
+    border-radius: 12px;
+    border: 2px solid #E6B16A;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+  <div>
+    <div class="header-title">♎ 天秤座图文单张工坊</div>
+    <div class="header-sub">内置 100 条提问文案 · 12 套精选高颜值模板</div>
+  </div>
+  <select id="ratioSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+    <option value="3:4">3:4 黄金图文</option>
+    <option value="9:16">9:16 全屏竖图</option>
+  </select>
+</div>
+
+<div class="app">
+  <!-- Controls -->
+  <div class="card-panel">
+    <div class="sec-label">
+      <span>1. 挑选内置文案（或直接修改下面文字）</span>
+      <span id="qIndexBadge" style="color:#BDB3A7;">第 001 / 100 条</span>
+    </div>
+
+    <div class="q-controls">
+      <button class="btn-dark" id="prevQBtn">◀ 上条</button>
+      <button class="btn-dark" id="nextQBtn">下条 ▶</button>
+      <button class="btn-gold" id="randQBtn">🎲 随机一句</button>
+      <button class="btn-green" id="markUsedBtn">标记已用</button>
+      <select id="jumpSelect" style="width:auto;padding:7px 8px;font-size:12px;flex:1;min-width:95px;"></select>
+    </div>
+
+    <div class="field-wrap">
+      <span>主文案内容（支持直接编辑，或用 **关键词** 手动高亮）</span>
+      <textarea id="mainTextInput"></textarea>
+    </div>
+
+    <div class="row-2">
+      <label class="field-wrap">顶部小标题 / 日期标签
+        <input id="tagInput" type="text" value="天秤座 · 深夜树洞">
+      </label>
+      <label class="field-wrap">底部水印 / 引导语
+        <input id="footerInput" type="text" value="@天秤座树洞 · 评论区抱团">
+      </label>
+    </div>
+
+    <div class="sec-label">
+      <span>2. 选择模板风格（共 12 套，点击即换）</span>
+      <button class="btn-dark" id="randTplBtn" style="padding:4px 9px;font-size:11px;">随机模板</button>
+    </div>
+    <div class="tpl-grid" id="tplGrid"></div>
+  </div>
+
+  <!-- Preview & Save -->
+  <div class="preview-col">
+    <div class="canvas-frame">
+      <canvas id="canvas" width="1080" height="1440"></canvas>
+    </div>
+    <div class="action-row">
+      <button class="btn-gold" id="saveModalBtn">📱 生成大图 (长按保存)</button>
+      <button class="btn-wine" id="downloadBtn">⬇ 直接下载 PNG</button>
+    </div>
+    <div style="font-size:11px;color:#8D8378;text-align:center;">
+      手机端推荐点左侧【生成大图】，长按弹出图片直接存相册
+    </div>
+  </div>
+</div>
+
+<!-- Long-press save modal for iOS / Android browsers -->
+<div class="modal-bg" id="saveModal">
+  <div class="modal-tip">👆 长按下方图片即可「保存到手机相册」</div>
+  <img id="modalImg" class="modal-img" alt="生成结果">
+  <button class="btn-dark" id="closeModalBtn" style="padding:10px 28px;">返回继续编辑</button>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const QUESTIONS = [
+    "各位天秤宝宝，问你们一个问题：“你是什么时候，突然发现自己已经彻底放下那个人的？”",
+    "问问天秤座：你们在感情里是不是很少大吵大闹，都是默默在心里扣分，扣光了直接消失？",
+    "天秤宝宝们，如果现在突然收到前任发来的“在吗，最近好吗”，你的第一反应是心软还是觉得好笑？",
+    "天秤座的绝情是不是都很安静？没有拉黑没有删除，只是从某一天起再也不想回他消息了？",
+    "各位天秤，你们谈恋爱时最多能忍对方让你失望几次？第几次会彻底冷下来？",
+    "问一句扎心的：天秤座在彻底死心之前，是不是也在心里替对方找过无数个借口？",
+    "天秤宝宝，删掉那个人好友的那天晚上，你是一觉睡到大天亮，还是翻来覆去到凌晨？",
+    "听说天秤座很难真正忘掉一个人，只是后来学会了绝口不提，是真的吗？",
+    "问问各位天秤：如果上一段感情给你一次“重来但结局不变”的机会，你还会答应在一起吗？",
+    "天秤座决定离开一个人的时候，是不是往往在对方以为你们还好好在一起的时候？",
+    "天秤宝宝们，你们最受不了伴侣在吵架时做哪一件事？是不是冷战或者说话带刺？",
+    "各位天秤，你们有没有过这种体验：明明爱得要命，可只要对方表现出一丁点敷衍，你瞬间就能把热情收回来？",
+    "问天秤座一个问题：你上次为了一个人偷偷掉眼泪，是因为哪句很普通的话？",
+    "天秤宝宝，分手后你是那种会留着所有聊天记录舍不得删的人，还是清理得干干净净的人？",
+    "各位天秤，对方做什么举动会让你瞬间“下头”，哪怕之前再喜欢都没用？",
+    "问问天秤座：在感情里一直当“懂事体面”的那一方，你真的不累吗？",
+    "天秤宝宝们，如果前任回头找你复合，你们心里那道坎儿到底过不过得去？",
+    "各位天秤，你们觉得天秤座到底是不是“恋爱脑”？还是只在刚上头那阵子糊涂？",
+    "问天秤一个问题：你这一生中，有没有一个“哪怕没有在一起，但记了很久”的人？",
+    "天秤座彻底放下一个人后，再在街上偶遇或者刷到动态，内心是不是真的毫无波澜了？",
+    "各位天秤宝宝，你们是不是特别擅长“装糊涂”？对方有没有撒谎、敷衍，你一眼就看穿了只是懒得戳穿？",
+    "问问天秤座：为什么你们平时看着挺理智的，可只要对方态度稍微温柔一点，心立马又软了？",
+    "天秤宝宝们，暧昧期对方突然冷淡一天，你脑子里是不是已经演完八十集分手大戏了？",
+    "各位天秤，如果一个人忽冷忽热吊着你，你最多能陪他耗多久才舍得抽身？",
+    "问天秤座：你是不是也有点“慕强”又有点“心软”，嘴上说着不要将就，却总为细节心动？",
+    "天秤宝宝，面对一个很喜欢你、但你没什么感觉的人，你是直接拒绝，还是不好意思拒绝拖着？",
+    "各位天秤，你们在喜欢的人面前，是不是反而会变得特别笨嘴拙舌、甚至有点刻意装高冷？",
+    "问问天秤座：对方回消息比平时慢了半小时，你会不会忍不住去翻他的动态主页看他在干嘛？",
+    "天秤宝宝们，你们谈恋爱最看重“情绪价值”还是“偏爱和安全感”？",
+    "各位天秤，如果对方在朋友面前没给你留够面子，哪怕他私下道歉，你心里是不是也会记很久？",
+    "问天秤座一个问题：你是不是从来不主动低头认错，除非那个人你真的怕失去？",
+    "天秤宝宝，当这段关系让你觉得“内耗大于快乐”时，你会果断止损还是再等一等看？",
+    "各位天秤，你们最怕在感情里遇到哪种人？是不是那种“逼你做决定、还不听解释”的人？",
+    "问问天秤座：为什么很多天秤宁愿单身很久，也不愿意随便找个人凑合搭伙？",
+    "天秤宝宝们，你在喜欢一个人时，最明显的小动作是不是“忍不住分享今天吃什么、看到什么”？",
+    "各位天秤，如果这段感情注定没结果，你会趁早退场，还是享受当下走到哪算哪？",
+    "问天秤座：是不是只有真正走进你心里的那个人，才见过你最幼稚、最粘人、最爱发小脾气的一面？",
+    "天秤宝宝，你有没有因为“害怕失去”，而在某个人面前委屈自己迁就了很久？",
+    "各位天秤，如果让你用三个词形容自己理想中的另一半，你最先想到哪三个词？",
+    "问问天秤座：你觉得自己这一生，更容易栽在“对你特别好的人”手里，还是“长得好看但高冷的人”手里？",
+    "深夜点名天秤宝宝：现在都几点了还没睡，是不是又一个人在被窝里胡思乱想？",
+    "问问天秤座：你们是不是经常白天看着嘻嘻哈哈像个小太阳，一到晚上关了灯就开始莫名难过？",
+    "各位天秤，有没有那么一瞬间，手机通讯录翻了好几遍，却发现找不到一个能直接打语音吐槽的人？",
+    "天秤宝宝们，最近是不是又因为怕麻烦、懒得解释，把好多打好的字又默默删掉了？",
+    "问天秤座一个问题：你有多久没有毫无顾忌地、大哭一场释放一下压力了？",
+    "各位天秤，如果今晚有个人能听你倾诉一个小时不插嘴不评判，你最想跟他倒什么苦水？",
+    "天秤宝宝，你们是不是很容易因为别人一句无心的话，回家自己复盘琢磨一整个晚上？",
+    "问天秤座：当你情绪低落到极点的时候，是想找人陪，还是只想把门锁上谁也不见？",
+    "各位天秤，你最近一次觉得“算了，就这样吧”的无力感，是因为什么事？",
+    "天秤宝宝们，你们是不是总觉得自己对身边人都挺好的，可真到你有事的时候却没人能靠？",
+    "问天秤座：睡前听歌听到难过时，会不会下意识去翻那个早就没联系的对话框？",
+    "各位天秤，今年到现在为止，你最想跟自己说的一句“辛苦了”是什么时候？",
+    "天秤宝宝，你觉得自己现在的状态，是“对一切都无所谓了”，还是“心里还憋着一口气”？",
+    "问天秤座：如果可以给五年前的自己发一条消息，你会提醒他避开谁，还是别太心软？",
+    "各位天秤，你们是不是经常在“想躺平摆烂”和“又焦虑自己不够优秀”之间反复横跳？",
+    "天秤宝宝们，当周围突然安静下来的时候，你心里最怕涌上来的情绪是什么？",
+    "问天秤座：有没有哪一首歌，是你一听到前奏就会瞬间想起某年某月某段回忆的？",
+    "各位天秤，如果明天醒来能把这半年攒下的委屈清空，你最想先忘掉哪一件事？",
+    "天秤宝宝，你平时难过的时候，是用“狂吃一顿”“买东西”还是“直接睡大觉”来治愈自己？",
+    "问天秤座：现在的你，睡前最后一个想起来的人，还是当年那个让你遗憾的人吗？",
+    "各位天秤宝宝，你们是不是天生自带“老好人”体质，别人一求帮忙就抹不开面子拒绝？",
+    "问问天秤座：在聊天软件上是不是经常“已读不回”？不是讨厌对方，单纯是那一刻社交电量耗光了？",
+    "天秤宝宝们，你们最讨厌哪种社交场合？是不是那种“一群人尬聊、还得被迫端着笑脸”的饭局？",
+    "各位天秤，如果有朋友一直占你小便宜，你是当场翻脸，还是悄悄疏远不再深交？",
+    "问天秤座：是不是经常为了照顾一群人的情绪，到最后只有你自己一个人没玩开心？",
+    "天秤宝宝，面对别人无理的要求，你现在学会怎么“礼貌但坚定地说不”了吗？",
+    "问问各位天秤：在职场或学校里，你是不是那种“只要别来惹我，我就跟谁都能处得来”的人？",
+    "天秤宝宝们，如果一个很久没联系的人突然给你点赞或发“在吗”，你心里是不是警铃大作？",
+    "各位天秤，你们交朋友是不是特别看重“磁场合不合”和“聊天舒不舒服”？",
+    "问天秤座一个问题：你有没有在群里大家聊得火热的时候，自己看着屏幕却突然觉得很抽离？",
+    "天秤宝宝，别人把负面情绪全倒给你当情绪垃圾桶时，你是不是嘴上安慰着，自己私下却被吸干了能量？",
+    "各位天秤，你最欣赏自己性格里的哪一点？是不是“哪怕再生气，也能保持风度和体面”？",
+    "问问天秤座：真把你惹毛了的时候，你是大吼大叫发脾气，还是冷着脸说话像冰碴子一样？",
+    "天秤宝宝们，你们是不是宁愿自己吃点小亏花钱买清静，也懒得跟人斤斤计较扯皮？",
+    "各位天秤，如果周末突然接到朋友临时邀约出门，而你已经换上睡衣躺床上了，你会去还是找借口推掉？",
+    "问天秤座：你身边关系最铁的死党，都是什么星座的？（评论区看看哪个星座最配天秤！）",
+    "天秤宝宝，是不是对越亲近的人越容易没耐心、犯懒，对外人反而客客气气特别礼貌？",
+    "各位天秤，如果有人背地里说你坏话传到你耳朵里，你是直接去对质，还是笑笑拉黑心里记一笔？",
+    "问问天秤座：在朋友眼里，你是不是永远是那个“情绪最稳定、最会给别人当情感军师”的人？",
+    "天秤宝宝们，有没有觉得自己最累的地方，就是“什么都懂、太会替别人着想，唯独委屈了自己”？",
+    "各位天秤宝宝老实交代：点外卖选一家店和选吃什么，是不是能让你盯着手机纠结半小时？",
+    "问问天秤座：你们是不是重度“颜控”，小到买个水杯、点杯奶茶，包装不好看都不想下单？",
+    "天秤宝宝们，出门前站在衣柜前挑衣服，是不是总觉得“去年的自己是在裸奔吗”？",
+    "各位天秤，你是不是也是那种“出门光鲜亮丽精致得不行，回到家东西乱丢瘫在床上像条咸鱼”的人？",
+    "问天秤座一个问题：买东西遇到两个都喜欢的颜色或款式，你最后是纠结到都不买，还是咬咬牙全拿下？",
+    "天秤宝宝，如果遇到一个声音特别好听或者身上味道很好闻的人，好感度是不是瞬间飙升 50%？",
+    "问问各位天秤：你们的“拖延症”到底有多严重？是不是永远要卡到截止最后一小时才开始狂赶？",
+    "天秤宝宝们，手机相册里是不是存了几千张风景、天空和美食照，自己却连十张自拍都凑不齐？",
+    "各位天秤，有没有发现自己其实特别喜欢“对称”和“有秩序感”，桌面乱了心情就会莫名烦躁？",
+    "问天秤座：点奶茶或咖啡的时候，面对一堆菜单是不是每次都要纠结半天，最后还是点了老三样？",
+    "天秤宝宝，如果一个人长相很合你眼缘，但穿衣品味或者说话没分寸，你还能继续处下去吗？",
+    "问问各位天秤：你们平时花钱是不是特别矛盾——几十块的运费舍不得出，几百块喜欢的氛围感小玩意儿说买就买？",
+    "天秤宝宝们，如果给你放三天假不准带电脑不准加班，你最想宅在家里干嘛？",
+    "各位天秤，有没有发现自己很看重“第一印象”？如果第一面觉得这人别扭，后面很难改观？",
+    "问天秤座一个有趣的问题：你觉得自己更像“猫”还是更像“狗”？为什么？",
+    "天秤宝宝，每次剪完头发或者换完新造型，是不是总要纠结好几天到底好不好看？",
+    "问问各位天秤：如果朋友让你决定“今天去哪玩、吃什么”，你是不是瞬间头皮发麻想逃跑？",
+    "天秤宝宝们，你们在家里独处时有没有什么奇葩小习惯？（比如必须开着灯或者放着背景音才踏实）",
+    "各位天秤，最近有没有买到什么让你觉得“幸福感瞬间拉满”的小物件或好吃的？",
+    "最后一个问题留给所有天秤宝宝：如果满分 100 分，你给今年到现在的自己打几分？评论区抱个团！"
+  ];
+
+  const TEMPLATES = [
+    { id: "notes", name: "01 深夜备忘录" },
+    { id: "diary", name: "02 撕边手账纸" },
+    { id: "vinyl", name: "03 凌晨黑胶" },
+    { id: "chat",  name: "04 未发聊天框" },
+    { id: "tarot", name: "05 烫金星象牌" },
+    { id: "glass", name: "06 落日磨砂窗" },
+    { id: "polaroid", name: "07 晚风拍立得" },
+    { id: "news",  name: "08 天秤情绪报" },
+    { id: "movie", name: "09 雨夜电影幕" },
+    { id: "store", name: "10 24H便利店" },
+    { id: "swiss", name: "11 极简美术馆" },
+    { id: "receipt", name: "12 情绪热敏票" }
+  ];
+
+  const FONT_SANS = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const FONT_SERIF = '"Songti SC", "Noto Serif CJK SC", "SimSun", serif';
+  const FONT_MONO = '"SF Mono", "Menlo", "Consolas", monospace';
+  const STORE_KEY = "libra_card_studio_v1";
+
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Offscreen grain texture (256x256)
+  const grainCanvas = document.createElement("canvas");
+  grainCanvas.width = 256; grainCanvas.height = 256;
+  const gCtx = grainCanvas.getContext("2d");
+  const gImg = gCtx.createImageData(256, 256);
+  const grng = createRNG(101724);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const d = grng() > 0.5;
+    gImg.data[i] = d ? 24 : 248;
+    gImg.data[i + 1] = d ? 22 : 244;
+    gImg.data[i + 2] = d ? 20 : 236;
+    gImg.data[i + 3] = Math.floor(grng() * 20);
+  }
+  gCtx.putImageData(gImg, 0, 0);
+
+  let state = loadState();
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && typeof s.qIdx === "number") return s;
+    } catch (_) {}
+    return {
+      qIdx: 0,
+      tpl: "notes",
+      ratio: "3:4",
+      text: QUESTIONS[0],
+      tag: "天秤座 · 深夜树洞",
+      footer: "@天秤座树洞 · 评论区抱团",
+      used: {}
+    };
+  }
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  // ==================== TEXT PARSER & SMART WRAPPING ====================
+
+  function parseStyledSegments(raw) {
+    // Auto-highlight quoted parts “...” or **...**
+    const str = String(raw || "");
+    const tokens = [];
+    let i = 0;
+    while (i < str.length) {
+      if (str.startsWith("**", i)) {
+        const end = str.indexOf("**", i + 2);
+        if (end !== -1) {
+          for (let k = i + 2; k < end; k++) tokens.push({ ch: str[k], hi: true });
+          i = end + 2; continue;
+        }
+      }
+      if (str[i] === "“") {
+        const end = str.indexOf("”", i + 1);
+        if (end !== -1 && end - i <= 32) {
+          for (let k = i; k <= end; k++) tokens.push({ ch: str[k], hi: true });
+          i = end + 1; continue;
+        }
+      }
+      tokens.push({ ch: str[i], hi: false });
+      i++;
+    }
+    return tokens;
+  }
+
+  function layoutTokens(ctx, tokens, maxW) {
+    const lines = [];
+    let line = [];
+    let lineW = 0;
+    const noStart = "，。？！、：；”’）)]}.,?!";
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.ch === "\n") {
+        lines.push(line);
+        line = [];
+        lineW = 0;
+        continue;
+      }
+      const w = ctx.measureText(tk.ch).width;
+      if (lineW + w > maxW && line.length > 0 && !noStart.includes(tk.ch)) {
+        lines.push(line);
+        line = [tk];
+        lineW = w;
+      } else {
+        line.push(tk);
+        lineW += w;
+      }
+    }
+    if (line.length > 0) lines.push(line);
+    return lines;
+  }
+
+  function drawRichText(ctx, rawText, x, yCenter, maxW, fontSpec, baseColor, hiColor, align) {
+    const len = rawText.replace(/\*\*/g, "").length;
+    const baseSize = len <= 28 ? 56 : (len <= 42 ? 48 : 42);
+    const lineH = Math.round(baseSize * 1.52);
+    ctx.font = fontSpec.replace("{SIZE}", baseSize);
+
+    const tokens = parseStyledSegments(rawText);
+    const lines = layoutTokens(ctx, tokens, maxW);
+    const totalH = lines.length * lineH;
+    const startY = yCenter - totalH / 2 + lineH * 0.5;
+
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+
+    for (let r = 0; r < lines.length; r++) {
+      const ln = lines[r];
+      let totalLineW = 0;
+      for (let c = 0; c < ln.length; c++) totalLineW += ctx.measureText(ln[c].ch).width;
+
+      let cx = align === "center" ? (x - totalLineW / 2) : x;
+      const cy = startY + r * lineH;
+      for (let c = 0; c < ln.length; c++) {
+        ctx.fillStyle = ln[c].hi ? hiColor : baseColor;
+        ctx.fillText(ln[c].ch, cx, cy);
+        cx += ctx.measureText(ln[c].ch).width;
+      }
+    }
+    return totalH;
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function fillRound(ctx, x, y, w, h, r, fill, stroke, lw) {
+    roundRect(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function glowOrb(ctx, cx, cy, r, cIn, cOut) {
+    const g = ctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+    g.addColorStop(0, cIn); g.addColorStop(1, cOut);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawLibraScale(ctx, cx, cy, size, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(3, size * 0.075);
+    ctx.lineCap = "round";
+    // Upper Ω arch
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.55, 0);
+    ctx.lineTo(-size * 0.24, 0);
+    ctx.arc(0, -size * 0.14, size * 0.28, Math.PI * 0.85, Math.PI * 0.15, false);
+    ctx.lineTo(size * 0.55, 0);
+    ctx.stroke();
+    // Base horizontal bar
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.55, size * 0.24);
+    ctx.lineTo(size * 0.55, size * 0.24);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ==================== 12 TEMPLATE RENDERERS ====================
+
+  function renderMain() {
+    const canvas = document.getElementById("canvas");
+    const W = 1080;
+    const H = state.ratio === "9:16" ? 1920 : 1440;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext("2d");
+
+    const tpl = state.tpl;
+    const text = state.text || "写点什么吧...";
+    const tag = state.tag || "天秤座 · 深夜树洞";
+    const footer = state.footer || "";
+    const safeBot = state.ratio === "9:16" ? 210 : 110;
+    const centerY = H * 0.5;
+
+    if (tpl === "notes") {
+      // 01: Authentic Phone Notes Screenshot
+      ctx.fillStyle = "#181715"; ctx.fillRect(0, 0, W, H);
+      fillRound(ctx, 56, 70, W - 112, H - safeBot - 60, 32, "#1F1D1A", "#38332C", 2.5);
+      // Top Nav
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#E6B16A"; ctx.font = `700 30px ${FONT_SANS}`;
+      ctx.fillText("‹ 备忘录", 104, 145);
+      ctx.textAlign = "right"; ctx.fillStyle = "#7D7469"; ctx.font = `600 24px ${FONT_MONO}`;
+      ctx.fillText("LIBRA // 02:14", W - 104, 145);
+      // Ruled lines
+      ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 2;
+      for (let ly = 240; ly < H - safeBot - 80; ly += 84) {
+        ctx.beginPath(); ctx.moveTo(96, ly); ctx.lineTo(W - 96, ly); ctx.stroke();
+      }
+      // Tag pill
+      fillRound(ctx, 104, 210, 320, 52, 14, "rgba(230, 177, 106, 0.16)", "rgba(230, 177, 106, 0.45)", 2);
+      ctx.textAlign = "center"; ctx.fillStyle = "#E6B16A"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(tag, 264, 236);
+      // Text
+      drawRichText(ctx, text, 108, centerY + 20, W - 216, `700 {SIZE}px ${FONT_SANS}`, "#F4ECE1", "#FFD17A", "left");
+      // Footer
+      ctx.textAlign = "left"; ctx.fillStyle = "#8C8175"; ctx.font = `600 26px ${FONT_SANS}`;
+      ctx.fillText(footer, 108, H - safeBot - 45);
+    }
+
+    else if (tpl === "diary") {
+      // 02: Cream Scrapbook Paper with Masking Tape
+      ctx.fillStyle = "#2A221C"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.3, H * 0.25, 650, "rgba(230,155,86,0.18)", "rgba(0,0,0,0)");
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 20);
+      ctx.rotate(-0.018);
+      const pw = W - 150, ph = H - safeBot - 150;
+      fillRound(ctx, -pw / 2 + 14, -ph / 2 + 20, pw, ph, 14, "rgba(0,0,0,0.45)");
+      fillRound(ctx, -pw / 2, -ph / 2, pw, ph, 14, "#EFE5D5", "#CBBBA0", 3);
+      // Faint notebook lines
+      ctx.strokeStyle = "rgba(130, 108, 82, 0.18)"; ctx.lineWidth = 2;
+      for (let py = -ph / 2 + 130; py < ph / 2 - 60; py += 68) {
+        ctx.beginPath(); ctx.moveTo(-pw / 2 + 45, py); ctx.lineTo(pw / 2 - 45, py); ctx.stroke();
+      }
+      // Masking tape top
+      ctx.fillStyle = "rgba(218, 165, 98, 0.58)";
+      ctx.fillRect(-110, -ph / 2 - 24, 220, 48);
+      drawLibraScale(ctx, 0, -ph / 2 + 95, 56, "#A63B34");
+      ctx.textAlign = "center"; ctx.fillStyle = "#7D6A56"; ctx.font = `700 26px ${FONT_SERIF}`;
+      ctx.fillText(tag, 0, -ph / 2 + 165);
+      drawRichText(ctx, text, 0, 20, pw - 120, `700 {SIZE}px ${FONT_SERIF}`, "#261E18", "#B2352E", "center");
+      ctx.textAlign = "center"; ctx.fillStyle = "#7D6A56"; ctx.font = `600 25px ${FONT_SANS}`;
+      ctx.fillText(footer, 0, ph / 2 - 58);
+      ctx.restore();
+    }
+
+    else if (tpl === "vinyl") {
+      // 03: Midnight Vinyl Record Radio
+      ctx.fillStyle = "#111012"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W / 2, H * 0.3, 520, "rgba(217, 130, 75, 0.2)", "rgba(0,0,0,0)");
+      const vy = H * 0.29, vr = 235;
+      // Vinyl Disc
+      ctx.fillStyle = "#1D1B1F"; ctx.beginPath(); ctx.arc(W / 2, vy, vr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#343038"; ctx.lineWidth = 3; ctx.stroke();
+      for (let r = 95; r < vr - 14; r += 16) {
+        ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(W / 2, vy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = "#C94D46"; ctx.beginPath(); ctx.arc(W / 2, vy, 74, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111012"; ctx.beginPath(); ctx.arc(W / 2, vy, 16, 0, Math.PI * 2); ctx.fill();
+      drawLibraScale(ctx, W / 2, vy - 38, 28, "#FFF3E0");
+      // Text Card below vinyl
+      ctx.textAlign = "center"; ctx.fillStyle = "#E6B16A"; ctx.font = `700 26px ${FONT_MONO}`;
+      ctx.fillText(`NOW PLAYING // ${tag}`, W / 2, vy + vr + 65);
+      drawRichText(ctx, text, W / 2, H * 0.69, W - 150, `800 {SIZE}px ${FONT_SANS}`, "#F5EEE6", "#E6B16A", "center");
+      // Play bar
+      ctx.strokeStyle = "#363238"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(140, H - safeBot - 65); ctx.lineTo(W - 140, H - safeBot - 65); ctx.stroke();
+      ctx.strokeStyle = "#E6B16A";
+      ctx.beginPath(); ctx.moveTo(140, H - safeBot - 65); ctx.lineTo(W * 0.56, H - safeBot - 65); ctx.stroke();
+      ctx.fillStyle = "#8C837A"; ctx.font = `600 24px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 20);
+    }
+
+    else if (tpl === "chat") {
+      // 04: Unsent Chat Draft
+      ctx.fillStyle = "#101214"; ctx.fillRect(0, 0, W, H);
+      fillRound(ctx, 56, 68, W - 112, 92, 20, "#1C2024", "#2E343B", 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#EDE6DA"; ctx.font = `800 34px ${FONT_SANS}`;
+      ctx.fillText(tag, W / 2, 114);
+      // Prompt bubble left
+      fillRound(ctx, 76, 220, 480, 96, 24, "#22272D", "#353C45", 2);
+      ctx.textAlign = "left"; ctx.fillStyle = "#A9B3BE"; ctx.font = `600 28px ${FONT_SANS}`;
+      ctx.fillText("最近过得怎么样？还想他吗", 112, 268);
+      // Main Green Bubble right (The Question)
+      const by = centerY - 220, bh = 470;
+      fillRound(ctx, 110, by, W - 186, bh, 28, "#95EC69");
+      drawRichText(ctx, text, 155, by + bh / 2, W - 276, `800 {SIZE}px ${FONT_SANS}`, "#121C10", "#9E201E", "left");
+      // Bottom input bar
+      const iy = H - safeBot - 86;
+      fillRound(ctx, 56, iy, W - 112, 94, 24, "#1C2024", "#323840", 2);
+      ctx.fillStyle = "#7D8794"; ctx.font = `600 26px ${FONT_SANS}`;
+      ctx.fillText(`输入法草稿：${footer}`, 96, iy + 47);
+    }
+
+    else if (tpl === "tarot") {
+      // 05: Deep Forest Green & Brass Gold Tarot Card
+      ctx.fillStyle = "#0F241D"; ctx.fillRect(0, 0, W, H);
+      fillRound(ctx, 52, 52, W - 104, H - safeBot - 24, 24, null, "#D8AA57", 4);
+      fillRound(ctx, 72, 72, W - 144, H - safeBot - 64, 16, null, "rgba(216,170,87,0.45)", 2);
+      // Corners
+      drawLibraScale(ctx, W / 2, 185, 86, "#D8AA57");
+      ctx.textAlign = "center"; ctx.fillStyle = "#D8AA57"; ctx.font = `700 26px ${FONT_MONO}`;
+      ctx.fillText(`✦  ${tag}  ✦`, W / 2, 275);
+      // Star divider
+      ctx.strokeStyle = "rgba(216,170,87,0.35)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(180, 325); ctx.lineTo(W - 180, 325); ctx.stroke();
+      drawRichText(ctx, text, W / 2, centerY + 20, W - 210, `700 {SIZE}px ${FONT_SERIF}`, "#F6EFE0", "#FFD47A", "center");
+      ctx.textAlign = "center"; ctx.fillStyle = "#B8995C"; ctx.font = `600 26px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 32);
+    }
+
+    else if (tpl === "glass") {
+      // 06: Sunset Glow + Frosted Card
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#3D1C2E");
+      grad.addColorStop(0.5, "#8C3E3B");
+      grad.addColorStop(1, "#E08D58");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.25, H * 0.25, 360, "rgba(255,212,145,0.45)", "rgba(255,212,145,0)");
+      glowOrb(ctx, W * 0.78, H * 0.72, 420, "rgba(255,120,140,0.35)", "rgba(255,120,140,0)");
+      const ch = H - safeBot - 220;
+      fillRound(ctx, 76, 130, W - 152, ch, 34, "rgba(255,255,255,0.16)", "rgba(255,255,255,0.42)", 3);
+      fillRound(ctx, W / 2 - 170, 190, 340, 56, 28, "rgba(20,12,18,0.38)");
+      ctx.textAlign = "center"; ctx.fillStyle = "#FFF0D6"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(tag, W / 2, 218);
+      drawRichText(ctx, text, W / 2, 130 + ch / 2, W - 240, `800 {SIZE}px ${FONT_SANS}`, "#FFFFFF", "#FFE48F", "center");
+      ctx.fillStyle = "rgba(255,245,235,0.85)"; ctx.font = `600 26px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, 130 + ch - 55);
+    }
+
+    else if (tpl === "polaroid") {
+      // 07: Polaroid Photo Card on Desk
+      ctx.fillStyle = "#191512"; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 30);
+      ctx.rotate(0.022);
+      const pw = W - 160, ph = H - safeBot - 170;
+      fillRound(ctx, -pw / 2 + 16, -ph / 2 + 24, pw, ph, 12, "rgba(0,0,0,0.55)");
+      fillRound(ctx, -pw / 2, -ph / 2, pw, ph, 12, "#FAF6EE");
+      // Dusk sky art inside upper window
+      const photoH = ph * 0.38;
+      const sky = ctx.createLinearGradient(0, -ph / 2 + 44, 0, -ph / 2 + 44 + photoH);
+      sky.addColorStop(0, "#1D2B44"); sky.addColorStop(0.65, "#784C63"); sky.addColorStop(1, "#E59866");
+      ctx.fillStyle = sky;
+      ctx.fillRect(-pw / 2 + 44, -ph / 2 + 44, pw - 88, photoH);
+      // Crescent moon
+      ctx.fillStyle = "#FFF1CF";
+      ctx.beginPath(); ctx.arc(pw * 0.22, -ph / 2 + 130, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2E324B";
+      ctx.beginPath(); ctx.arc(pw * 0.22 + 14, -ph / 2 + 122, 28, 0, Math.PI * 2); ctx.fill();
+      // Caption text in white area below photo
+      ctx.textAlign = "center"; ctx.fillStyle = "#8C7D6F"; ctx.font = `700 24px ${FONT_MONO}`;
+      ctx.fillText(tag, 0, -ph / 2 + photoH + 100);
+      drawRichText(ctx, text, 0, ph * 0.16, pw - 110, `800 {SIZE}px ${FONT_SANS}`, "#1E1A17", "#B8423F", "center");
+      ctx.fillStyle = "#7D7266"; ctx.font = `600 24px ${FONT_SANS}`;
+      ctx.fillText(footer, 0, ph / 2 - 48);
+      ctx.restore();
+    }
+
+    else if (tpl === "news") {
+      // 08: High Contrast Newspaper Headline
+      ctx.fillStyle = "#F4EFE6"; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "#141210"; ctx.lineWidth = 8;
+      ctx.strokeRect(48, 54, W - 96, H - safeBot - 30);
+      // Masthead
+      ctx.fillStyle = "#141210"; ctx.fillRect(48, 54, W - 96, 130);
+      ctx.textAlign = "center"; ctx.fillStyle = "#F4EFE6"; ctx.font = `900 58px ${FONT_SERIF}`;
+      ctx.fillText("LIBRA DAILY · 天秤日报", W / 2, 118);
+      // Sub strip
+      ctx.fillStyle = "#FFE14D"; ctx.fillRect(52, 184, W - 104, 58);
+      ctx.fillStyle = "#141210"; ctx.font = `800 26px ${FONT_MONO}`;
+      ctx.fillText(`ISSUE NO.100  //  ${tag}`, W / 2, 213);
+      // Main question inside framed editorial box
+      drawRichText(ctx, text, W / 2, centerY + 35, W - 180, `900 {SIZE}px ${FONT_SANS}`, "#141210", "#D93829", "center");
+      // Bottom strip
+      ctx.fillStyle = "#141210"; ctx.fillRect(48, H - safeBot - 76, W - 96, 70);
+      ctx.fillStyle = "#FFE14D"; ctx.font = `800 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 41);
+    }
+
+    else if (tpl === "movie") {
+      // 09: Rainy Night Cinema Frame
+      ctx.fillStyle = "#141B24"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.65, H * 0.35, 420, "rgba(230, 155, 86, 0.28)", "rgba(0,0,0,0)");
+      glowOrb(ctx, W * 0.25, H * 0.6, 380, "rgba(102, 155, 204, 0.22)", "rgba(0,0,0,0)");
+      // Deterministic rain streaks
+      const rrng = createRNG(4455);
+      ctx.strokeStyle = "rgba(220,235,250,0.12)"; ctx.lineWidth = 2;
+      for (let i = 0; i < 65; i++) {
+        const rx = rrng() * W, ry = rrng() * H, rl = 40 + rrng() * 90;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 10, ry + rl); ctx.stroke();
+      }
+      // Cinema Letterbox bars
+      ctx.fillStyle = "#080808";
+      ctx.fillRect(0, 0, W, 165);
+      ctx.fillRect(0, H - safeBot - 110, W, safeBot + 110);
+      ctx.textAlign = "center"; ctx.fillStyle = "#9AA8B8"; ctx.font = `600 26px ${FONT_MONO}`;
+      ctx.fillText(`SCENE // ${tag}`, W / 2, 108);
+      drawRichText(ctx, text, W / 2, centerY - 20, W - 150, `700 {SIZE}px ${FONT_SERIF}`, "#F5EFE6", "#F5C26B", "center");
+      ctx.fillStyle = "#F5C26B"; ctx.font = `600 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 52);
+    }
+
+    else if (tpl === "store") {
+      // 10: 24H Convenience Store Neon Sign
+      ctx.fillStyle = "#0D131A"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W / 2, 260, 480, "rgba(46, 196, 182, 0.22)", "rgba(0,0,0,0)");
+      // Store roof awning stripes
+      const colors = ["#2EC4B6", "#FFFFFF", "#FF9F1C", "#FFFFFF"];
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = colors[i % 4];
+        ctx.fillRect(60 + i * 120, 75, 120, 52);
+      }
+      fillRound(ctx, 60, 127, W - 120, 92, 0, "#19222C", "#2EC4B6", 3);
+      ctx.textAlign = "center"; ctx.fillStyle = "#E8FFF9"; ctx.font = `900 36px ${FONT_MONO}`;
+      ctx.fillText(`24H OPEN // ${tag}`, W / 2, 173);
+      // Warm lit window card
+      fillRound(ctx, 76, 285, W - 152, H - safeBot - 355, 22, "#1A222B", "#FF9F1C", 3.5);
+      drawRichText(ctx, text, W / 2, centerY + 30, W - 240, `800 {SIZE}px ${FONT_SANS}`, "#F7F3EA", "#FFBF69", "center");
+      ctx.fillStyle = "#2EC4B6"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 115);
+    }
+
+    else if (tpl === "swiss") {
+      // 11: Minimalist Gallery Poster
+      ctx.fillStyle = "#FAF9F6"; ctx.fillRect(0, 0, W, H);
+      // Big subtle watermark symbol
+      drawLibraScale(ctx, W - 220, H * 0.28, 220, "rgba(20,18,16,0.06)");
+      // Red dot & clean grid lines
+      ctx.fillStyle = "#E03C31";
+      ctx.beginPath(); ctx.arc(110, 130, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = "left"; ctx.fillStyle = "#141210"; ctx.font = `800 30px ${FONT_SANS}`;
+      ctx.fillText(tag, 158, 130);
+      ctx.strokeStyle = "#141210"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(84, 195); ctx.lineTo(W - 84, 195); ctx.stroke();
+      drawRichText(ctx, text, 90, centerY, W - 180, `900 {SIZE}px ${FONT_SANS}`, "#141210", "#E03C31", "left");
+      ctx.beginPath(); ctx.moveTo(84, H - safeBot - 80); ctx.lineTo(W - 84, H - safeBot - 80); ctx.stroke();
+      ctx.fillStyle = "#6B655E"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(footer, 90, H - safeBot - 36);
+    }
+
+    else {
+      // 12: Thermal Receipt Paper
+      ctx.fillStyle = "#211E1B"; ctx.fillRect(0, 0, W, H);
+      const rx = 110, rw = W - 220, ry = 84, rh = H - safeBot - 110;
+      ctx.fillStyle = "#F5F2EB";
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      for (let x = rx; x <= rx + rw; x += 28) ctx.lineTo(x, ry + (x % 56 === 0 ? 0 : 14));
+      ctx.lineTo(rx + rw, ry + rh);
+      for (let x = rx + rw; x >= rx; x -= 28) ctx.lineTo(x, ry + rh + (x % 56 === 0 ? 0 : -14));
+      ctx.closePath(); ctx.fill();
+
+      ctx.textAlign = "center"; ctx.fillStyle = "#141210"; ctx.font = `900 38px ${FONT_MONO}`;
+      ctx.fillText("LIBRA EMOTION RECEIPT", W / 2, ry + 75);
+      ctx.font = `700 24px ${FONT_MONO}`; ctx.fillStyle = "#666058";
+      ctx.fillText(`* * * ${tag} * * *`, W / 2, ry + 125);
+
+      ctx.setLineDash([8, 8]); ctx.strokeStyle = "#8C857B"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(rx + 45, ry + 165); ctx.lineTo(rx + rw - 45, ry + 165); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx + 45, ry + rh - 175); ctx.lineTo(rx + rw - 45, ry + rh - 175); ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawRichText(ctx, text, W / 2, ry + rh * 0.48, rw - 100, `800 {SIZE}px ${FONT_SANS}`, "#141210", "#C4342D", "center");
+
+      // Fake barcode at bottom
+      const brng = createRNG(9922);
+      for (let bx = rx + 120; bx < rx + rw - 120; bx += 11) {
+        ctx.fillStyle = "#141210";
+        ctx.fillRect(bx, ry + rh - 135, brng() > 0.5 ? 6 : 3, 55);
+      }
+      ctx.fillStyle = "#4A443D"; ctx.font = `700 22px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, ry + rh - 44);
+    }
+
+    // Paper/Film Grain Texture
+    const pat = ctx.createPattern(grainCanvas, "repeat");
+    ctx.save();
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // ==================== UI WIRING ====================
+
+  const tplGrid = document.getElementById("tplGrid");
+  const jumpSelect = document.getElementById("jumpSelect");
+  const mainTextInput = document.getElementById("mainTextInput");
+  const tagInput = document.getElementById("tagInput");
+  const footerInput = document.getElementById("footerInput");
+  const ratioSelect = document.getElementById("ratioSelect");
+  const qIndexBadge = document.getElementById("qIndexBadge");
+  const markUsedBtn = document.getElementById("markUsedBtn");
+
+  function refreshUI() {
+    qIndexBadge.textContent = `第 ${String(state.qIdx + 1).padStart(3, "0")} / ${QUESTIONS.length} 条`;
+    mainTextInput.value = state.text;
+    tagInput.value = state.tag;
+    footerInput.value = state.footer;
+    ratioSelect.value = state.ratio;
+    jumpSelect.value = String(state.qIdx);
+
+    const isUsed = !!state.used[state.qIdx];
+    markUsedBtn.textContent = isUsed ? "✅ 已标记用过" : "标记已用";
+    markUsedBtn.className = isUsed ? "btn-gold" : "btn-green";
+
+    tplGrid.innerHTML = "";
+    TEMPLATES.forEach(t => {
+      const b = document.createElement("button");
+      b.className = "tpl-btn" + (state.tpl === t.id ? " active" : "");
+      b.textContent = t.name;
+      b.onclick = () => {
+        state.tpl = t.id;
+        saveState();
+        refreshUI();
+      };
+      tplGrid.appendChild(b);
+    });
+
+    renderMain();
+  }
+
+  // Populate jump dropdown
+  QUESTIONS.forEach((q, idx) => {
+    const op = document.createElement("option");
+    op.value = String(idx);
+    op.textContent = `${String(idx + 1).padStart(2, "0")}. ${q.slice(0, 12)}...`;
+    jumpSelect.appendChild(op);
+  });
+
+  function selectQuestion(idx) {
+    state.qIdx = (idx + QUESTIONS.length) % QUESTIONS.length;
+    state.text = QUESTIONS[state.qIdx];
+    saveState();
+    refreshUI();
+  }
+
+  document.getElementById("prevQBtn").onclick = () => selectQuestion(state.qIdx - 1);
+  document.getElementById("nextQBtn").onclick = () => selectQuestion(state.qIdx + 1);
+  document.getElementById("randQBtn").onclick = () => {
+    const r = Math.floor(Math.random() * QUESTIONS.length);
+    selectQuestion(r);
+  };
+  jumpSelect.onchange = () => selectQuestion(parseInt(jumpSelect.value, 10));
+
+  markUsedBtn.onclick = () => {
+    state.used[state.qIdx] = !state.used[state.qIdx];
+    saveState();
+    refreshUI();
+  };
+
+  document.getElementById("randTplBtn").onclick = () => {
+    const idx = Math.floor(Math.random() * TEMPLATES.length);
+    state.tpl = TEMPLATES[idx].id;
+    saveState();
+    refreshUI();
+  };
+
+  mainTextInput.oninput = () => { state.text = mainTextInput.value; saveState(); renderMain(); };
+  tagInput.oninput = () => { state.tag = tagInput.value; saveState(); renderMain(); };
+  footerInput.oninput = () => { state.footer = footerInput.value; saveState(); renderMain(); };
+  ratioSelect.onchange = () => { state.ratio = ratioSelect.value; saveState(); renderMain(); };
+
+  // Save & Mobile Modal
+  const saveModal = document.getElementById("saveModal");
+  const modalImg = document.getElementById("modalImg");
+  document.getElementById("saveModalBtn").onclick = () => {
+    renderMain();
+    modalImg.src = document.getElementById("canvas").toDataURL("image/png");
+    saveModal.classList.add("show");
+  };
+  document.getElementById("closeModalBtn").onclick = () => saveModal.classList.remove("show");
+
+  document.getElementById("downloadBtn").onclick = () => {
+    renderMain();
+    const a = document.createElement("a");
+    a.download = `天秤座_${String(state.qIdx + 1).padStart(3, "0")}_${state.tpl}.png`;
+    a.href = document.getElementById("canvas").toDataURL("image/png");
+    a.click();
+  };
+
+  refreshUI();
+})();
+</script>
+</body>
+</html>

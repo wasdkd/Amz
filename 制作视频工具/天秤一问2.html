@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>天秤座大字爆款图文工坊 // 高颜值升级版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #11100F;
+    color: #F4EFE6;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 10px 10px 44px;
+  }
+  .header-bar {
+    max-width: 980px;
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #1D1A17;
+    border: 1px solid #332E29;
+    border-radius: 14px;
+  }
+  .header-title { font-size: 15px; font-weight: 800; color: #F2BE72; }
+  .header-sub { font-size: 11px; color: #9E9387; margin-top: 2px; }
+
+  .app {
+    max-width: 980px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 410px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; gap: 12px; }
+    .preview-col { order: -1; }
+  }
+
+  .card-panel {
+    background: #1B1917;
+    border: 1px solid #2F2A25;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sec-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #F2BE72;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .q-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-gold { background: #F2BE72; color: #161310; }
+  .btn-dark { background: #2A2521; color: #EDE3D2; border: 1px solid #403831; }
+  .btn-coral { background: #E8524A; color: #FFFFFF; }
+  .btn-green { background: #2B6B4D; color: #E8F9EF; }
+
+  textarea, input[type="text"], select {
+    width: 100%;
+    background: #11100F;
+    border: 1px solid #3C352E;
+    color: #F5EFE6;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  textarea { min-height: 80px; line-height: 1.5; resize: vertical; }
+  textarea:focus, input:focus, select:focus { border-color: #F2BE72; }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #141210;
+    border: 1px solid #332E28;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #CFC5B9;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: #F2BE72;
+  }
+  .toggle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: #CFC5B9;
+  }
+  .toggle-row label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .toggle-row input[type="checkbox"] {
+    width: 16px; height: 16px;
+    accent-color: #F2BE72;
+  }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field-wrap { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #A69C90; }
+
+  .tpl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .tpl-btn {
+    padding: 9px 6px;
+    border-radius: 10px;
+    background: #25211D;
+    color: #D8CFC4;
+    border: 1px solid #39332C;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    line-height: 1.2;
+  }
+  .tpl-btn.active {
+    background: #F2BE72;
+    color: #161310;
+    border-color: #F2BE72;
+    font-weight: 800;
+  }
+  .swatch {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.35);
+  }
+
+  .preview-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .canvas-frame {
+    width: 100%;
+    max-width: 355px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #3A332C;
+    background: #0D0C0B;
+  }
+  @media (min-width: 821px) {
+    .canvas-frame { max-width: 400px; }
+  }
+  canvas { display: block; width: 100%; height: auto; }
+
+  .action-row {
+    width: 100%;
+    max-width: 355px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  @media (min-width: 821px) {
+    .action-row { max-width: 400px; }
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(6, 5, 4, 0.92);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 18px; z-index: 99; gap: 12px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal-tip { font-size: 14px; font-weight: 700; color: #FFE17D; text-align: center; }
+  .modal-img { max-width: 92vw; max-height: 75vh; border-radius: 12px; border: 2px solid #F2BE72; }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+  <div>
+    <div class="header-title">♎ 天秤座大字图文工坊 PRO</div>
+    <div class="header-sub">大字号醒目排版 · 荧光笔高亮 · 12套精选高颜值模板</div>
+  </div>
+  <select id="ratioSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+    <option value="3:4">3:4 黄金图文</option>
+    <option value="9:16">9:16 全屏竖图</option>
+  </select>
+</div>
+
+<div class="app">
+  <!-- Controls -->
+  <div class="card-panel">
+    <div class="sec-label">
+      <span>1. 挑选天秤座文案（共 100 条）</span>
+      <span id="qIndexBadge" style="color:#BDB3A7;">第 001 / 100 条</span>
+    </div>
+
+    <div class="q-controls">
+      <button class="btn-dark" id="prevQBtn">◀ 上条</button>
+      <button class="btn-dark" id="nextQBtn">下条 ▶</button>
+      <button class="btn-gold" id="randQBtn">🎲 随机</button>
+      <button class="btn-green" id="markUsedBtn">标记已用</button>
+      <select id="jumpSelect" style="width:auto;padding:7px 8px;font-size:12px;flex:1;min-width:95px;"></select>
+    </div>
+
+    <div class="field-wrap">
+      <span>主文案（支持用 **词** 手动高亮，或直接编辑）</span>
+      <textarea id="mainTextInput"></textarea>
+    </div>
+
+    <div class="slider-row">
+      <span>字号大小</span>
+      <input id="sizeSlider" type="range" min="50" max="96" step="2" value="70">
+      <span id="sizeVal" style="color:#F2BE72;font-weight:800;min-width:44px;text-align:right;">70px</span>
+    </div>
+
+    <div class="toggle-row">
+      <label><input id="autoSplitChk" type="checkbox" checked> 开头喊话自动变小标题（核心问题放超大）</label>
+      <label><input id="autoHiChk" type="checkbox" checked> 荧光笔自动高亮重点句</label>
+    </div>
+
+    <div class="row-2">
+      <label class="field-wrap">备用小标签（未拆分时显示）
+        <input id="tagInput" type="text" value="天秤座 · 深夜树洞">
+      </label>
+      <label class="field-wrap">底部水印 / 引导语
+        <input id="footerInput" type="text" value="💬 评论区留下你的答案">
+      </label>
+    </div>
+
+    <div class="sec-label">
+      <span>2. 选一个好看的模板（12 套）</span>
+      <button class="btn-dark" id="randTplBtn" style="padding:4px 9px;font-size:11px;">🎲 换一套</button>
+    </div>
+    <div class="tpl-grid" id="tplGrid"></div>
+  </div>
+
+  <!-- Preview & Save -->
+  <div class="preview-col">
+    <div class="canvas-frame">
+      <canvas id="canvas" width="1080" height="1440"></canvas>
+    </div>
+    <div class="action-row">
+      <button class="btn-gold" id="saveModalBtn">📱 生成大图 (长按保存)</button>
+      <button class="btn-coral" id="downloadBtn">⬇ 直接下载 PNG</button>
+    </div>
+    <div style="font-size:11px;color:#8D8378;text-align:center;">
+      手机推荐点【生成大图】后长按保存进相册，画质为 1080×1440 高清原图
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="saveModal">
+  <div class="modal-tip">👆 长按下方图片即可「保存到手机相册」</div>
+  <img id="modalImg" class="modal-img" alt="生成结果">
+  <button class="btn-dark" id="closeModalBtn" style="padding:10px 28px;">返回继续编辑</button>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const QUESTIONS = [
+    "各位天秤宝宝，问你们一个问题：“你是什么时候，突然发现自己已经彻底放下那个人的？”",
+    "问问天秤座：你们在感情里是不是很少大吵大闹，都是默默在心里扣分，扣光了直接消失？",
+    "天秤宝宝们，如果现在突然收到前任发来的“在吗，最近好吗”，你的第一反应是心软还是觉得好笑？",
+    "天秤座的绝情是不是都很安静？没有拉黑没有删除，只是从某一天起再也不想回他消息了？",
+    "各位天秤，你们谈恋爱时最多能忍对方让你失望几次？第几次会彻底冷下来？",
+    "问一句扎心的：天秤座在彻底死心之前，是不是也在心里替对方找过无数个借口？",
+    "天秤宝宝，删掉那个人好友的那天晚上，你是一觉睡到大天亮，还是翻来覆去到凌晨？",
+    "听说天秤座很难真正忘掉一个人，只是后来学会了绝口不提，是真的吗？",
+    "问问各位天秤：如果上一段感情给你一次“重来但结局不变”的机会，你还会答应在一起吗？",
+    "天秤座决定离开一个人的时候，是不是往往在对方以为你们还好好在一起的时候？",
+    "天秤宝宝们，你们最受不了伴侣在吵架时做哪一件事？是不是冷战或者说话带刺？",
+    "各位天秤，你们有没有过这种体验：明明爱得要命，可只要对方表现出一丁点敷衍，你瞬间就能把热情收回来？",
+    "问天秤座一个问题：你上次为了一个人偷偷掉眼泪，是因为哪句很普通的话？",
+    "天秤宝宝，分手后你是那种会留着所有聊天记录舍不得删的人，还是清理得干干净净的人？",
+    "各位天秤，对方做什么举动会让你瞬间“下头”，哪怕之前再喜欢都没用？",
+    "问问天秤座：在感情里一直当“懂事体面”的那一方，你真的不累吗？",
+    "天秤宝宝们，如果前任回头找你复合，你们心里那道坎儿到底过不过得去？",
+    "各位天秤，你们觉得天秤座到底是不是“恋爱脑”？还是只在刚上头那阵子糊涂？",
+    "问天秤一个问题：你这一生中，有没有一个“哪怕没有在一起，但记了很久”的人？",
+    "天秤座彻底放下一个人后，再在街上偶遇或者刷到动态，内心是不是真的毫无波澜了？",
+    "各位天秤宝宝，你们是不是特别擅长“装糊涂”？对方有没有撒谎、敷衍，你一眼就看穿了只是懒得戳穿？",
+    "问问天秤座：为什么你们平时看着挺理智的，可只要对方态度稍微温柔一点，心立马又软了？",
+    "天秤宝宝们，暧昧期对方突然冷淡一天，你脑子里是不是已经演完八十集分手大戏了？",
+    "各位天秤，如果一个人忽冷忽热吊着你，你最多能陪他耗多久才舍得抽身？",
+    "问天秤座：你是不是也有点“慕强”又有点“心软”，嘴上说着不要将就，却总为细节心动？",
+    "天秤宝宝，面对一个很喜欢你、但你没什么感觉的人，你是直接拒绝，还是不好意思拒绝拖着？",
+    "各位天秤，你们在喜欢的人面前，是不是反而会变得特别笨嘴拙舌、甚至有点刻意装高冷？",
+    "问问天秤座：对方回消息比平时慢了半小时，你会不会忍不住去翻他的动态主页看他在干嘛？",
+    "天秤宝宝们，你们谈恋爱最看重“情绪价值”还是“偏爱和安全感”？",
+    "各位天秤，如果对方在朋友面前没给你留够面子，哪怕他私下道歉，你心里是不是也会记很久？",
+    "问天秤座一个问题：你是不是从来不主动低头认错，除非那个人你真的怕失去？",
+    "天秤宝宝，当这段关系让你觉得“内耗大于快乐”时，你会果断止损还是再等一等看？",
+    "各位天秤，你们最怕在感情里遇到哪种人？是不是那种“逼你做决定、还不听解释”的人？",
+    "问问天秤座：为什么很多天秤宁愿单身很久，也不愿意随便找个人凑合搭伙？",
+    "天秤宝宝们，你在喜欢一个人时，最明显的小动作是不是“忍不住分享今天吃什么、看到什么”？",
+    "各位天秤，如果这段感情注定没结果，你会趁早退场，还是享受当下走到哪算哪？",
+    "问天秤座：是不是只有真正走进你心里的那个人，才见过你最幼稚、最粘人、最爱发小脾气的一面？",
+    "天秤宝宝，你有没有因为“害怕失去”，而在某个人面前委屈自己迁就了很久？",
+    "各位天秤，如果让你用三个词形容自己理想中的另一半，你最先想到哪三个词？",
+    "问问天秤座：你觉得自己这一生，更容易栽在“对你特别好的人”手里，还是“长得好看但高冷的人”手里？",
+    "深夜点名天秤宝宝：现在都几点了还没睡，是不是又一个人在被窝里胡思乱想？",
+    "问问天秤座：你们是不是经常白天看着嘻嘻哈哈像个小太阳，一到晚上关了灯就开始莫名难过？",
+    "各位天秤，有没有那么一瞬间，手机通讯录翻了好几遍，却发现找不到一个能直接打语音吐槽的人？",
+    "天秤宝宝们，最近是不是又因为怕麻烦、懒得解释，把好多打好的字又默默删掉了？",
+    "问天秤座一个问题：你有多久没有毫无顾忌地、大哭一场释放一下压力了？",
+    "各位天秤，如果今晚有个人能听你倾诉一个小时不插嘴不评判，你最想跟他倒什么苦水？",
+    "天秤宝宝，你们是不是很容易因为别人一句无心的话，回家自己复盘琢磨一整个晚上？",
+    "问天秤座：当你情绪低落到极点的时候，是想找人陪，还是只想把门锁上谁也不见？",
+    "各位天秤，你最近一次觉得“算了，就这样吧”的无力感，是因为什么事？",
+    "天秤宝宝们，你们是不是总觉得自己对身边人都挺好的，可真到你有事的时候却没人能靠？",
+    "问天秤座：睡前听歌听到难过时，会不会下意识去翻那个早就没联系的对话框？",
+    "各位天秤，今年到现在为止，你最想跟自己说的一句“辛苦了”是什么时候？",
+    "天秤宝宝，你觉得自己现在的状态，是“对一切都无所谓了”，还是“心里还憋着一口气”？",
+    "问天秤座：如果可以给五年前的自己发一条消息，你会提醒他避开谁，还是别太心软？",
+    "各位天秤，你们是不是经常在“想躺平摆烂”和“又焦虑自己不够优秀”之间反复横跳？",
+    "天秤宝宝们，当周围突然安静下来的时候，你心里最怕涌上来的情绪是什么？",
+    "问天秤座：有没有哪一首歌，是你一听到前奏就会瞬间想起某年某月某段回忆的？",
+    "各位天秤，如果明天醒来能把这半年攒下的委屈清空，你最想先忘掉哪一件事？",
+    "天秤宝宝，你平时难过的时候，是用“狂吃一顿”“买东西”还是“直接睡大觉”来治愈自己？",
+    "问天秤座：现在的你，睡前最后一个想起来的人，还是当年那个让你遗憾的人吗？",
+    "各位天秤宝宝，你们是不是天生自带“老好人”体质，别人一求帮忙就抹不开面子拒绝？",
+    "问问天秤座：在聊天软件上是不是经常“已读不回”？不是讨厌对方，单纯是那一刻社交电量耗光了？",
+    "天秤宝宝们，你们最讨厌哪种社交场合？是不是那种“一群人尬聊、还得被迫端着笑脸”的饭局？",
+    "各位天秤，如果有朋友一直占你小便宜，你是当场翻脸，还是悄悄疏远不再深交？",
+    "问天秤座：是不是经常为了照顾一群人的情绪，到最后只有你自己一个人没玩开心？",
+    "天秤宝宝，面对别人无理的要求，你现在学会怎么“礼貌但坚定地说不”了吗？",
+    "问问各位天秤：在职场或学校里，你是不是那种“只要别来惹我，我就跟谁都能处得来”的人？",
+    "天秤宝宝们，如果一个很久没联系的人突然给你点赞或发“在吗”，你心里是不是警铃大作？",
+    "各位天秤，你们交朋友是不是特别看重“磁场合不合”和“聊天舒不舒服”？",
+    "问天秤座一个问题：你有没有在群里大家聊得火热的时候，自己看着屏幕却突然觉得很抽离？",
+    "天秤宝宝，别人把负面情绪全倒给你当情绪垃圾桶时，你是不是嘴上安慰着，自己私下却被吸干了能量？",
+    "各位天秤，你最欣赏自己性格里的哪一点？是不是“哪怕再生气，也能保持风度和体面”？",
+    "问问天秤座：真把你惹毛了的时候，你是大吼大叫发脾气，还是冷着脸说话像冰碴子一样？",
+    "天秤宝宝们，你们是不是宁愿自己吃点小亏花钱买清静，也懒得跟人斤斤计较扯皮？",
+    "各位天秤，如果周末突然接到朋友临时邀约出门，而你已经换上睡衣躺床上了，你会去还是找借口推掉？",
+    "问天秤座：你身边关系最铁的死党，都是什么星座的？（评论区看看哪个星座最配天秤！）",
+    "天秤宝宝，是不是对越亲近的人越容易没耐心、犯懒，对外人反而客客气气特别礼貌？",
+    "各位天秤，如果有人背地里说你坏话传到你耳朵里，你是直接去对质，还是笑笑拉黑心里记一笔？",
+    "问问天秤座：在朋友眼里，你是不是永远是那个“情绪最稳定、最会给别人当情感军师”的人？",
+    "天秤宝宝们，有没有觉得自己最累的地方，就是“什么都懂、太会替别人着想，唯独委屈了自己”？",
+    "各位天秤宝宝老实交代：点外卖选一家店和选吃什么，是不是能让你盯着手机纠结半小时？",
+    "问问天秤座：你们是不是重度“颜控”，小到买个水杯、点杯奶茶，包装不好看都不想下单？",
+    "天秤宝宝们，出门前站在衣柜前挑衣服，是不是总觉得“去年的自己是在裸奔吗”？",
+    "各位天秤，你是不是也是那种“出门光鲜亮丽精致得不行，回到家东西乱丢瘫在床上像条咸鱼”的人？",
+    "问天秤座一个问题：买东西遇到两个都喜欢的颜色或款式，你最后是纠结到都不买，还是咬咬牙全拿下？",
+    "天秤宝宝，如果遇到一个声音特别好听或者身上味道很好闻的人，好感度是不是瞬间飙升 50%？",
+    "问问各位天秤：你们的“拖延症”到底有多严重？是不是永远要卡到截止最后一小时才开始狂赶？",
+    "天秤宝宝们，手机相册里是不是存了几千张风景、天空和美食照，自己却连十张自拍都凑不齐？",
+    "各位天秤，有没有发现自己其实特别喜欢“对称”和“有秩序感”，桌面乱了心情就会莫名烦躁？",
+    "问天秤座：点奶茶或咖啡的时候，面对一堆菜单是不是每次都要纠结半天，最后还是点了老三样？",
+    "天秤宝宝，如果一个人长相很合你眼缘，但穿衣品味或者说话没分寸，你还能继续处下去吗？",
+    "问问各位天秤：你们平时花钱是不是特别矛盾——几十块的运费舍不得出，几百块喜欢的氛围感小玩意儿说买就买？",
+    "天秤宝宝们，如果给你放三天假不准带电脑不准加班，你最想宅在家里干嘛？",
+    "各位天秤，有没有发现自己很看重“第一印象”？如果第一面觉得这人别扭，后面很难改观？",
+    "问天秤座一个有趣的问题：你觉得自己更像“猫”还是更像“狗”？为什么？",
+    "天秤宝宝，每次剪完头发或者换完新造型，是不是总要纠结好几天到底好不好看？",
+    "问问各位天秤：如果朋友让你决定“今天去哪玩、吃什么”，你是不是瞬间头皮发麻想逃跑？",
+    "天秤宝宝们，你们在家里独处时有没有什么奇葩小习惯？（比如必须开着灯或者放着背景音才踏实）",
+    "各位天秤，最近有没有买到什么让你觉得“幸福感瞬间拉满”的小物件或好吃的？",
+    "最后一个问题留给所有天秤宝宝：如果满分 100 分，你给今年到现在的自己打几分？评论区抱个团！"
+  ];
+
+  const TEMPLATES = [
+    { id: "ios_notes",   name: "苹果备忘录", dot: "#F7D046" },
+    { id: "xhs_bold",    name: "小红书大字", dot: "#FF4D38" },
+    { id: "music_card",  name: "黑胶歌词卡", dot: "#8F2D2D" },
+    { id: "wechat_dark", name: "深夜绿气泡", dot: "#95EC69" },
+    { id: "sunset_glass",name: "橘子海落日", dot: "#F28D52" },
+    { id: "tarot_gold",  name: "墨绿烫金牌", dot: "#194737" },
+    { id: "polaroid",    name: "晚风拍立得", dot: "#425C82" },
+    { id: "kraft",       name: "撕边牛皮纸", dot: "#D6B78C" },
+    { id: "cinema",      name: "雨夜电影幕", dot: "#263B4D" },
+    { id: "store_24h",   name: "24H便利店",  dot: "#2EC4B6" },
+    { id: "swiss",       name: "极简美术馆", dot: "#EAE6DF" },
+    { id: "ticket",      name: "复古电影票", dot: "#F5C6AA" }
+  ];
+
+  const FONT_SANS = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const FONT_SERIF = '"Songti SC", "Noto Serif CJK SC", "SimSun", serif';
+  const FONT_MONO = '"SF Mono", "Menlo", "Consolas", monospace';
+  const STORE_KEY = "libra_card_pro_v2";
+
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const grainCanvas = document.createElement("canvas");
+  grainCanvas.width = 256; grainCanvas.height = 256;
+  const gCtx = grainCanvas.getContext("2d");
+  const gImg = gCtx.createImageData(256, 256);
+  const grng = createRNG(202612);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const d = grng() > 0.5;
+    gImg.data[i] = d ? 20 : 250;
+    gImg.data[i + 1] = d ? 18 : 246;
+    gImg.data[i + 2] = d ? 16 : 238;
+    gImg.data[i + 3] = Math.floor(grng() * 14);
+  }
+  gCtx.putImageData(gImg, 0, 0);
+
+  let state = loadState();
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && typeof s.qIdx === "number") return s;
+    } catch (_) {}
+    return {
+      qIdx: 0,
+      tpl: "ios_notes",
+      ratio: "3:4",
+      fontSize: 70,
+      autoSplit: true,
+      autoHi: true,
+      text: QUESTIONS[0],
+      tag: "天秤座 · 深夜树洞",
+      footer: "💬 评论区留下你的答案",
+      used: {}
+    };
+  }
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  // ==================== SMART SPLIT & HIGHLIGHT PARSER ====================
+
+  function splitHeadlineAndCore(raw, fallbackTag) {
+    const str = String(raw || "").trim();
+    if (!state.autoSplit) return { eyebrow: fallbackTag, core: str };
+
+    // Match prefixes like "各位天秤宝宝，问你们一个问题：“...？”" or "问问天秤座：..."
+    let eyebrow = fallbackTag;
+    let core = str;
+
+    const colonIdx = str.search(/[：:]/);
+    if (colonIdx > 2 && colonIdx <= 22) {
+      eyebrow = str.slice(0, colonIdx).replace(/[，,]/g, " · ");
+      core = str.slice(colonIdx + 1).trim();
+    } else {
+      const commaIdx = str.search(/[，,]/);
+      if (commaIdx > 2 && commaIdx <= 10 && /天秤/.test(str.slice(0, commaIdx))) {
+        eyebrow = str.slice(0, commaIdx);
+        core = str.slice(commaIdx + 1).trim();
+      }
+    }
+
+    // Strip wrapping quotes if the entire core is quoted
+    if (core.startsWith("“") && core.endsWith("”") && core.indexOf("”", 1) === core.length - 1) {
+      core = core.slice(1, -1);
+    }
+    return { eyebrow, core };
+  }
+
+  function parseHighlightTokens(coreText) {
+    const str = String(coreText || "");
+    const tokens = [];
+    let hasExplicit = str.includes("**") || (str.includes("“") && str.includes("”"));
+
+    if (hasExplicit) {
+      let i = 0;
+      while (i < str.length) {
+        if (str.startsWith("**", i)) {
+          const end = str.indexOf("**", i + 2);
+          if (end !== -1) {
+            for (let k = i + 2; k < end; k++) tokens.push({ ch: str[k], hi: true });
+            i = end + 2; continue;
+          }
+        }
+        if (str[i] === "“") {
+          const end = str.indexOf("”", i + 1);
+          if (end !== -1 && end - i <= 24) {
+            for (let k = i; k <= end; k++) tokens.push({ ch: str[k], hi: true });
+            i = end + 1; continue;
+          }
+        }
+        tokens.push({ ch: str[i], hi: false });
+        i++;
+      }
+      return tokens;
+    }
+
+    // Auto-highlight punchline clause (last clause before ？/！) if enabled
+    let hiStart = -1, hiEnd = -1;
+    if (state.autoHi) {
+      const lastPunc = Math.max(str.lastIndexOf("，"), str.lastIndexOf("？", str.length - 2));
+      if (lastPunc !== -1 && str.length - lastPunc <= 15 && str.length - lastPunc >= 4) {
+        hiStart = lastPunc + 1;
+        hiEnd = str.length;
+      }
+    }
+    for (let i = 0; i < str.length; i++) {
+      tokens.push({ ch: str[i], hi: (i >= hiStart && i < hiEnd) });
+    }
+    return tokens;
+  }
+
+  function layoutTokens(ctx, tokens, maxW) {
+    const lines = [];
+    let line = [];
+    let lineW = 0;
+    const noStart = "，。？！、：；”’）)]}.,?!";
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.ch === "\n") {
+        lines.push(line); line = []; lineW = 0; continue;
+      }
+      const w = ctx.measureText(tk.ch).width;
+      if (lineW + w > maxW && line.length > 0 && !noStart.includes(tk.ch)) {
+        lines.push(line);
+        line = [tk];
+        lineW = w;
+      } else {
+        line.push(tk);
+        lineW += w;
+      }
+    }
+    if (line.length > 0) lines.push(line);
+    return lines;
+  }
+
+  function drawHeroCopy(ctx, coreText, x, yCenter, maxW, maxH, fontTpl, baseCol, hiTextCol, markerCol, align) {
+    let fSize = state.fontSize || 70;
+    let lines = [];
+    let lineH = 0;
+
+    // Auto-shrink only if text would overflow vertical safe zone
+    while (fSize >= 44) {
+      lineH = Math.round(fSize * 1.44);
+      ctx.font = fontTpl.replace("{S}", fSize);
+      const tokens = parseHighlightTokens(coreText);
+      lines = layoutTokens(ctx, tokens, maxW);
+      if (lines.length * lineH <= maxH) break;
+      fSize -= 4;
+    }
+
+    const totalH = lines.length * lineH;
+    const startY = yCenter - totalH / 2 + lineH * 0.5;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+
+    for (let r = 0; r < lines.length; r++) {
+      const ln = lines[r];
+      let lineW = 0;
+      for (let c = 0; c < ln.length; c++) lineW += ctx.measureText(ln[c].ch).width;
+      let cx = align === "center" ? (x - lineW / 2) : x;
+      const cy = startY + r * lineH;
+
+      // Pass 1: Draw Highlighter Marker Runs behind highlighted segments
+      if (markerCol && state.autoHi) {
+        let runStart = null;
+        let runX = cx;
+        let curX = cx;
+        for (let c = 0; c <= ln.length; c++) {
+          const isHi = c < ln.length && ln[c].hi;
+          const cw = c < ln.length ? ctx.measureText(ln[c].ch).width : 0;
+          if (isHi && runStart === null) {
+            runStart = curX;
+          } else if (!isHi && runStart !== null) {
+            const rw = curX - runStart;
+            ctx.save();
+            ctx.fillStyle = markerCol;
+            roundRect(ctx, runStart - 6, cy - fSize * 0.28, rw + 12, fSize * 0.72, 10);
+            ctx.fill();
+            ctx.restore();
+            runStart = null;
+          }
+          curX += cw;
+        }
+      }
+
+      // Pass 2: Draw crisp characters
+      for (let c = 0; c < ln.length; c++) {
+        const ch = ln[c].ch;
+        const cw = ctx.measureText(ch).width;
+        ctx.fillStyle = (ln[c].hi && state.autoHi && hiTextCol) ? hiTextCol : baseCol;
+        ctx.fillText(ch, cx, cy);
+        cx += cw;
+      }
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function fillRound(ctx, x, y, w, h, r, fill, stroke, lw) {
+    roundRect(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function glowOrb(ctx, cx, cy, r, cIn, cOut) {
+    const g = ctx.createRadialGradient(cx, cy, r * 0.04, cx, cy, r);
+    g.addColorStop(0, cIn); g.addColorStop(1, cOut);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawLibra(ctx, cx, cy, size, col) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(3, size * 0.08);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.52, 0);
+    ctx.lineTo(-size * 0.24, 0);
+    ctx.arc(0, -size * 0.14, size * 0.27, Math.PI * 0.85, Math.PI * 0.15, false);
+    ctx.lineTo(size * 0.52, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.52, size * 0.24);
+    ctx.lineTo(size * 0.52, size * 0.24);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ==================== 12 HIGH-AESTHETIC TEMPLATES ====================
+
+  function renderMain() {
+    const canvas = document.getElementById("canvas");
+    const W = 1080;
+    const H = state.ratio === "9:16" ? 1920 : 1440;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext("2d");
+
+    const { eyebrow, core } = splitHeadlineAndCore(state.text, state.tag);
+    const footer = state.footer || "";
+    const tpl = state.tpl;
+    const safeBot = state.ratio === "9:16" ? 210 : 110;
+
+    if (tpl === "ios_notes") {
+      // 01: Authentic Cream-White iOS Notes with Realistic Yellow Marker
+      ctx.fillStyle = "#FBF9F4"; ctx.fillRect(0, 0, W, H);
+      // Status bar + Top nav
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left"; ctx.fillStyle = "#1C1B1A"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText("02:14", 72, 64);
+      ctx.fillStyle = "#D4951A"; ctx.font = `700 34px ${FONT_SANS}`;
+      ctx.fillText("‹ 备忘录", 68, 142);
+      ctx.textAlign = "right";
+      ctx.fillText("完成", W - 72, 142);
+
+      // Subtle paper lines
+      ctx.strokeStyle = "rgba(0,0,0,0.045)"; ctx.lineWidth = 2;
+      for (let ly = 215; ly < H - safeBot - 110; ly += 88) {
+        ctx.beginPath(); ctx.moveTo(64, ly); ctx.lineTo(W - 64, ly); ctx.stroke();
+      }
+
+      // Eyebrow Tag Pill
+      ctx.font = `800 32px ${FONT_SANS}`;
+      const ew = Math.min(W - 140, ctx.measureText(eyebrow).width + 64);
+      fillRound(ctx, 72, 232, ew, 66, 16, "#FFF2B2", "#E6CA5A", 2.5);
+      ctx.textAlign = "center"; ctx.fillStyle = "#6B4E08";
+      ctx.fillText(`♎ ${eyebrow}`, 72 + ew / 2, 265);
+
+      // Giant Hero Question
+      drawHeroCopy(ctx, core, 74, H * 0.54, W - 148, H - safeBot - 430, `800 {S}px ${FONT_SANS}`, "#1A1918", "#1A1918", "rgba(255, 224, 72, 0.85)", "left");
+
+      // Realistic Bottom iOS Notes Toolbar
+      const ty = H - safeBot - 45;
+      ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.beginPath(); ctx.moveTo(64, ty - 52); ctx.lineTo(W - 64, ty - 52); ctx.stroke();
+      ctx.textAlign = "left"; ctx.fillStyle = "#8C847A"; ctx.font = `600 28px ${FONT_SANS}`;
+      ctx.fillText(footer, 74, ty);
+      ctx.textAlign = "right"; ctx.fillStyle = "#D4951A"; ctx.font = `700 30px ${FONT_SANS}`;
+      ctx.fillText("☑  📷  🖍  ✎", W - 72, ty);
+    }
+
+    else if (tpl === "xhs_bold") {
+      // 02: Viral Xiaohongshu Big-Font Quote Poster
+      ctx.fillStyle = "#FFFDF8"; ctx.fillRect(0, 0, W, H);
+      // Warm bold side accent bar
+      ctx.fillStyle = "#FF4D38"; ctx.fillRect(0, 0, 26, H);
+      // Huge decorative quote mark
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 77, 56, 0.14)";
+      ctx.font = `900 360px ${FONT_SERIF}`;
+      ctx.fillText("“", 55, 270);
+
+      // Top badge
+      ctx.font = `800 32px ${FONT_SANS}`;
+      const ew = Math.min(W - 160, ctx.measureText(eyebrow).width + 68);
+      fillRound(ctx, 88, 120, ew, 68, 34, "#141210");
+      ctx.textAlign = "center"; ctx.fillStyle = "#FFE14D";
+      ctx.fillText(eyebrow, 88 + ew / 2, 154);
+
+      drawHeroCopy(ctx, core, 90, H * 0.52, W - 170, H - safeBot - 390, `900 {S}px ${FONT_SANS}`, "#141210", "#D92B1E", "rgba(255, 225, 77, 0.88)", "left");
+
+      // Bottom rule & footer
+      ctx.strokeStyle = "#141210"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(88, H - safeBot - 95); ctx.lineTo(W - 88, H - safeBot - 95); ctx.stroke();
+      ctx.textAlign = "left"; ctx.fillStyle = "#141210"; ctx.font = `800 30px ${FONT_SANS}`;
+      ctx.fillText(footer, 88, H - safeBot - 42);
+      ctx.textAlign = "right"; ctx.fillStyle = "#FF4D38";
+      ctx.fillText("LIBRA ♎", W - 88, H - safeBot - 42);
+    }
+
+    else if (tpl === "music_card") {
+      // 03: NetEase / Apple Music Deep Vinyl Lyric Card
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#2D1318"); bg.addColorStop(0.55, "#191215"); bg.addColorStop(1, "#0C0A0C");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.3, H * 0.22, 480, "rgba(220, 95, 85, 0.26)", "rgba(0,0,0,0)");
+      glowOrb(ctx, W * 0.78, H * 0.76, 460, "rgba(230, 165, 95, 0.18)", "rgba(0,0,0,0)");
+
+      // Frosted Lyric Card Container
+      const cx = 68, cy = 90, cw = W - 136, ch = H - safeBot - 110;
+      fillRound(ctx, cx, cy, cw, ch, 36, "rgba(255,255,255,0.06)", "rgba(255,255,255,0.14)", 2);
+
+      // Mini Album + Track Header
+      fillRound(ctx, cx + 48, cy + 48, 128, 128, 22, "#4F1E22", "#E6B16A", 2.5);
+      drawLibra(ctx, cx + 112, cy + 112, 54, "#FFE0B2");
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#F5ECE2"; ctx.font = `800 34px ${FONT_SANS}`;
+      ctx.fillText(eyebrow, cx + 202, cy + 92);
+      ctx.fillStyle = "#B5A39D"; ctx.font = `600 26px ${FONT_MONO}`;
+      ctx.fillText("LIBRA LATE NIGHT RADIO", cx + 202, cy + 142);
+
+      // Giant Lyric Copy
+      drawHeroCopy(ctx, core, cx + 52, cy + ch * 0.54, cw - 104, ch - 380, `800 {S}px ${FONT_SANS}`, "#FAF3EB", "#FFD27D", "rgba(214, 72, 68, 0.42)", "left");
+
+      // Player progress bar at bottom of card
+      const py = cy + ch - 118;
+      ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(cx + 52, py); ctx.lineTo(cx + cw - 52, py); ctx.stroke();
+      ctx.strokeStyle = "#F2BE72";
+      ctx.beginPath(); ctx.moveTo(cx + 52, py); ctx.lineTo(cx + cw * 0.58, py); ctx.stroke();
+      ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(cx + cw * 0.58, py, 10, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#C9B9B0"; ctx.font = `600 26px ${FONT_SANS}`;
+      ctx.fillText(footer, cx + 52, py + 56);
+      ctx.textAlign = "right"; ctx.fillStyle = "#F2BE72";
+      ctx.fillText("♡  10k+", cx + cw - 52, py + 56);
+    }
+
+    else if (tpl === "wechat_dark") {
+      // 04: Authentic Midnight Chat Bubble Screen
+      ctx.fillStyle = "#111214"; ctx.fillRect(0, 0, W, H);
+      // Top chat bar
+      fillRound(ctx, 0, 0, W, 145, 0, "#191B1E");
+      ctx.strokeStyle = "#292D32"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 145); ctx.lineTo(W, 145); ctx.stroke();
+      ctx.textBaseline = "middle"; ctx.textAlign = "center";
+      ctx.fillStyle = "#F0F2F5"; ctx.font = `800 36px ${FONT_SANS}`;
+      ctx.fillText(`♎ ${eyebrow}`, W / 2, 84);
+      ctx.textAlign = "left"; ctx.fillStyle = "#8C95A0"; ctx.font = `700 34px ${FONT_SANS}`;
+      ctx.fillText("‹", 54, 84);
+
+      // Small incoming gray prompt bubble
+      fillRound(ctx, 64, 210, 460, 92, 22, "#24272B");
+      ctx.fillStyle = "#AEB6C0"; ctx.font = `600 30px ${FONT_SANS}`;
+      ctx.fillText("睡了吗？想听你说句实话", 98, 256);
+
+      // Giant Green Right-aligned Bubble holding Core Question
+      const bx = 96, bw = W - 160, by = 355, bh = H - safeBot - 485;
+      fillRound(ctx, bx, by, bw, bh, 30, "#95EC69");
+      // Bubble tail triangle on right
+      ctx.fillStyle = "#95EC69";
+      ctx.beginPath(); ctx.moveTo(bx + bw - 2, by + 65); ctx.lineTo(bx + bw + 26, by + 84); ctx.lineTo(bx + bw - 2, by + 106); ctx.closePath(); ctx.fill();
+
+      drawHeroCopy(ctx, core, bx + 52, by + bh / 2, bw - 104, bh - 80, `800 {S}px ${FONT_SANS}`, "#111A0E", "#A61E1E", "rgba(255, 255, 255, 0.55)", "left");
+
+      // Bottom input bar
+      const iy = H - safeBot - 80;
+      fillRound(ctx, 48, iy, W - 96, 94, 24, "#1C1F23", "#2F343B", 2);
+      ctx.textAlign = "center"; ctx.fillStyle = "#8E98A4"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, iy + 47);
+    }
+
+    else if (tpl === "sunset_glass") {
+      // 05: Orange-Sea Dreamy Sunset + Frosted Glass Card
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#2B1E3D");
+      sky.addColorStop(0.45, "#A84A54");
+      sky.addColorStop(0.78, "#EB8A54");
+      sky.addColorStop(1, "#F7C379");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.5, H * 0.65, 340, "rgba(255, 232, 165, 0.65)", "rgba(255, 200, 120, 0)");
+
+      // Calm horizon silhouette waves
+      ctx.fillStyle = "rgba(35, 18, 38, 0.35)";
+      ctx.beginPath(); ctx.moveTo(0, H * 0.78);
+      ctx.quadraticCurveTo(W * 0.3, H * 0.75, W * 0.6, H * 0.79);
+      ctx.quadraticCurveTo(W * 0.85, H * 0.81, W, H * 0.77);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+      // Frosted Card
+      const ch = H - safeBot - 220;
+      fillRound(ctx, 64, 120, W - 128, ch, 36, "rgba(22, 14, 24, 0.32)", "rgba(255, 255, 255, 0.45)", 3);
+
+      ctx.font = `800 30px ${FONT_SANS}`;
+      const ew = Math.min(W - 220, ctx.measureText(eyebrow).width + 64);
+      fillRound(ctx, W / 2 - ew / 2, 182, ew, 62, 31, "rgba(255, 255, 255, 0.22)");
+      ctx.textAlign = "center"; ctx.fillStyle = "#FFF4E3";
+      ctx.fillText(`♎ ${eyebrow}`, W / 2, 213);
+
+      drawHeroCopy(ctx, core, W / 2, 120 + ch * 0.53, W - 220, ch - 300, `800 {S}px ${FONT_SANS}`, "#FFFFFF", "#FFE27A", "rgba(255, 110, 88, 0.55)", "center");
+
+      ctx.fillStyle = "rgba(255, 245, 232, 0.9)"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, 120 + ch - 52);
+    }
+
+    else if (tpl === "tarot_gold") {
+      // 06: Deep Emerald Velvet & Brass Gold Foil Tarot
+      ctx.fillStyle = "#0B2019"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W / 2, H * 0.42, 580, "rgba(38, 98, 76, 0.45)", "rgba(0,0,0,0)");
+      fillRound(ctx, 48, 48, W - 96, H - safeBot - 24, 26, null, "#DFB25C", 4.5);
+      fillRound(ctx, 70, 70, W - 140, H - safeBot - 68, 16, null, "rgba(223, 178, 92, 0.45)", 2);
+
+      // Libra Emblem
+      drawLibra(ctx, W / 2, 175, 84, "#DFB25C");
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#DFB25C"; ctx.font = `700 30px ${FONT_SERIF}`;
+      ctx.fillText(`✦  ${eyebrow}  ✦`, W / 2, 264);
+
+      drawHeroCopy(ctx, core, W / 2, H * 0.53, W - 200, H - safeBot - 430, `800 {S}px ${FONT_SERIF}`, "#FAF2E3", "#FFE082", "rgba(223, 178, 92, 0.25)", "center");
+
+      ctx.fillStyle = "#C7A462"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 38);
+    }
+
+    else if (tpl === "polaroid") {
+      // 07: Warm Twilight Polaroid Photo Card
+      ctx.fillStyle = "#1D1916"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.5, H * 0.3, 600, "rgba(230, 155, 86, 0.16)", "rgba(0,0,0,0)");
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 22);
+      ctx.rotate(-0.015);
+      const pw = W - 128, ph = H - safeBot - 110;
+      fillRound(ctx, -pw / 2 + 16, -ph / 2 + 24, pw, ph, 12, "rgba(0,0,0,0.55)");
+      fillRound(ctx, -pw / 2, -ph / 2, pw, ph, 12, "#FCF8F0");
+
+      // Atmospheric night-window photo
+      const imgH = ph * 0.34;
+      const sky = ctx.createLinearGradient(0, -ph / 2 + 40, 0, -ph / 2 + 40 + imgH);
+      sky.addColorStop(0, "#152338"); sky.addColorStop(0.6, "#634663"); sky.addColorStop(1, "#E69560");
+      ctx.fillStyle = sky;
+      ctx.fillRect(-pw / 2 + 40, -ph / 2 + 40, pw - 80, imgH);
+      // Warm streetlamp bokeh dots
+      glowOrb(ctx, -pw * 0.2, -ph / 2 + imgH * 0.72, 65, "rgba(255, 224, 145, 0.8)", "rgba(255,224,145,0)");
+      glowOrb(ctx, pw * 0.22, -ph / 2 + imgH * 0.5, 45, "rgba(255, 200, 140, 0.6)", "rgba(255,200,140,0)");
+
+      // Label + Giant Question in bottom cream Polaroid space
+      ctx.textAlign = "center"; ctx.fillStyle = "#8C7865"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(`♎ ${eyebrow}`, 0, -ph / 2 + imgH + 92);
+
+      drawHeroCopy(ctx, core, 0, ph * 0.16, pw - 104, ph * 0.48, `800 {S}px ${FONT_SANS}`, "#1E1A17", "#B83B35", "rgba(255, 221, 92, 0.75)", "center");
+
+      ctx.fillStyle = "#7D7064"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(footer, 0, ph / 2 - 42);
+      ctx.restore();
+    }
+
+    else if (tpl === "kraft") {
+      // 08: Torn Kraft Paper Collage with Masking Tape
+      ctx.fillStyle = "#241D18"; ctx.fillRect(0, 0, W, H);
+      // Kraft base sheet
+      const kw = W - 110, kh = H - safeBot - 110;
+      fillRound(ctx, 55, 65, kw, kh, 12, "#DFC8A6", "#B09672", 3);
+      // White torn insert card
+      ctx.save();
+      ctx.translate(W / 2, H / 2 - 20);
+      ctx.rotate(0.015);
+      const iw = kw - 90, ih = kh - 130;
+      fillRound(ctx, -iw / 2 + 10, -ih / 2 + 14, iw, ih, 8, "rgba(0,0,0,0.22)");
+      fillRound(ctx, -iw / 2, -ih / 2, iw, ih, 8, "#FAF6EE");
+      // Diagonal washi tapes
+      ctx.fillStyle = "rgba(186, 66, 58, 0.55)";
+      ctx.fillRect(-130, -ih / 2 - 24, 260, 50);
+
+      ctx.textAlign = "center"; ctx.fillStyle = "#9C342D"; ctx.font = `800 32px ${FONT_SANS}`;
+      ctx.fillText(`# ${eyebrow}`, 0, -ih / 2 + 95);
+
+      drawHeroCopy(ctx, core, 0, 10, iw - 100, ih - 290, `800 {S}px ${FONT_SERIF}`, "#211B16", "#A62C2B", "rgba(255, 224, 110, 0.72)", "center");
+
+      ctx.fillStyle = "#7A6A58"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(footer, 0, ih / 2 - 50);
+      ctx.restore();
+    }
+
+    else if (tpl === "cinema") {
+      // 09: Rainy Wong Kar-wai Cinema Frame
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#10212B"); bg.addColorStop(0.55, "#1C292F"); bg.addColorStop(1, "#2A1F1B");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W * 0.25, H * 0.35, 360, "rgba(46, 176, 156, 0.24)", "rgba(0,0,0,0)");
+      glowOrb(ctx, W * 0.75, H * 0.55, 420, "rgba(235, 148, 76, 0.28)", "rgba(0,0,0,0)");
+      const rrng = createRNG(8811);
+      ctx.strokeStyle = "rgba(220,235,245,0.10)"; ctx.lineWidth = 2;
+      for (let i = 0; i < 60; i++) {
+        const rx = rrng() * W, ry = rrng() * H, rl = 45 + rrng() * 95;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + rl); ctx.stroke();
+      }
+      // Cinema Black Bars
+      ctx.fillStyle = "#080808";
+      ctx.fillRect(0, 0, W, 155);
+      ctx.fillRect(0, H - safeBot - 100, W, safeBot + 100);
+
+      ctx.textAlign = "center"; ctx.fillStyle = "#A3B3BF"; ctx.font = `700 28px ${FONT_MONO}`;
+      ctx.fillText(`SCENE ♎ // ${eyebrow}`, W / 2, 102);
+
+      drawHeroCopy(ctx, core, W / 2, H * 0.48, W - 140, H - safeBot - 360, `800 {S}px ${FONT_SERIF}`, "#FAF3E8", "#FFD166", "rgba(255, 209, 102, 0.22)", "center");
+
+      ctx.fillStyle = "#FFD166"; ctx.font = `700 30px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, H - safeBot - 48);
+    }
+
+    else if (tpl === "store_24h") {
+      // 10: 24H Emotion Convenience Store
+      ctx.fillStyle = "#0C1219"; ctx.fillRect(0, 0, W, H);
+      glowOrb(ctx, W / 2, 260, 520, "rgba(46, 196, 182, 0.22)", "rgba(0,0,0,0)");
+      // Store awning stripes
+      const cols = ["#2EC4B6", "#FFFFFF", "#FF9F1C", "#FFFFFF"];
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = cols[i % 4];
+        ctx.fillRect(60 + i * 120, 68, 120, 48);
+      }
+      fillRound(ctx, 60, 116, W - 120, 88, 0, "#17202A", "#2EC4B6", 3);
+      ctx.textAlign = "center"; ctx.fillStyle = "#E8FFF9"; ctx.font = `900 34px ${FONT_MONO}`;
+      ctx.fillText(`24H 天秤树洞 // ${eyebrow}`, W / 2, 160);
+
+      const wy = 248, wh = H - safeBot - 300;
+      fillRound(ctx, 64, wy, W - 128, wh, 26, "#161E27", "#FF9F1C", 3.5);
+      drawHeroCopy(ctx, core, W / 2, wy + wh / 2 - 20, W - 210, wh - 170, `800 {S}px ${FONT_SANS}`, "#FAF5EC", "#FFBF69", "rgba(46, 196, 182, 0.35)", "center");
+
+      ctx.fillStyle = "#2EC4B6"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, wy + wh - 55);
+    }
+
+    else if (tpl === "swiss") {
+      // 11: Minimalist Gallery Poster
+      ctx.fillStyle = "#F4F1EA"; ctx.fillRect(0, 0, W, H);
+      drawLibra(ctx, W - 200, H * 0.26, 200, "rgba(20,18,16,0.06)");
+      ctx.fillStyle = "#E03C31";
+      ctx.beginPath(); ctx.arc(106, 125, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = "left"; ctx.fillStyle = "#141210"; ctx.font = `800 32px ${FONT_SANS}`;
+      ctx.fillText(eyebrow, 152, 125);
+      ctx.strokeStyle = "#141210"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(82, 186); ctx.lineTo(W - 82, 186); ctx.stroke();
+
+      drawHeroCopy(ctx, core, 84, H * 0.51, W - 168, H - safeBot - 360, `900 {S}px ${FONT_SANS}`, "#141210", "#E03C31", "rgba(255, 224, 72, 0.78)", "left");
+
+      ctx.beginPath(); ctx.moveTo(82, H - safeBot - 82); ctx.lineTo(W - 82, H - safeBot - 82); ctx.stroke();
+      ctx.fillStyle = "#6B645C"; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText(footer, 84, H - safeBot - 38);
+    }
+
+    else {
+      // 12: Vintage Cinema / Boarding Ticket Stub
+      ctx.fillStyle = "#1F1A17"; ctx.fillRect(0, 0, W, H);
+      const tx = 76, ty = 90, tw = W - 152, th = H - safeBot - 110;
+      // Ticket shape with circular side notches
+      ctx.save();
+      ctx.fillStyle = "#F7EFE2";
+      ctx.beginPath();
+      ctx.moveTo(tx + 28, ty);
+      ctx.lineTo(tx + tw - 28, ty);
+      ctx.quadraticCurveTo(tx + tw, ty, tx + tw, ty + 28);
+      ctx.lineTo(tx + tw, ty + 215);
+      ctx.arc(tx + tw, ty + 250, 35, -Math.PI / 2, Math.PI / 2, true);
+      ctx.lineTo(tx + tw, ty + th - 28);
+      ctx.quadraticCurveTo(tx + tw, ty + th, tx + tw - 28, ty + th);
+      ctx.lineTo(tx + 28, ty + th);
+      ctx.quadraticCurveTo(tx, ty + th, tx, ty + th - 28);
+      ctx.lineTo(tx, ty + 285);
+      ctx.arc(tx, ty + 250, 35, Math.PI / 2, -Math.PI / 2, true);
+      ctx.lineTo(tx, ty + 28);
+      ctx.quadraticCurveTo(tx, ty, tx + 28, ty);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Ticket Top Stub
+      ctx.textAlign = "center"; ctx.fillStyle = "#C94038"; ctx.font = `900 38px ${FONT_MONO}`;
+      ctx.fillText("LIBRA ADMIT ONE // ♎", W / 2, ty + 90);
+      ctx.fillStyle = "#5E544A"; ctx.font = `800 30px ${FONT_SANS}`;
+      ctx.fillText(eyebrow, W / 2, ty + 165);
+
+      ctx.setLineDash([12, 10]); ctx.strokeStyle = "#B8AA98"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(tx + 46, ty + 250); ctx.lineTo(tx + tw - 46, ty + 250); ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawHeroCopy(ctx, core, W / 2, ty + 250 + (th - 390) / 2, tw - 110, th - 450, `800 {S}px ${FONT_SANS}`, "#1A1613", "#C94038", "rgba(255, 215, 77, 0.78)", "center");
+
+      // Barcode bottom
+      const brng = createRNG(3366);
+      for (let bx = tx + 160; bx < tx + tw - 160; bx += 12) {
+        ctx.fillStyle = "#1A1613";
+        ctx.fillRect(bx, ty + th - 135, brng() > 0.5 ? 7 : 3, 52);
+      }
+      ctx.fillStyle = "#6B5F54"; ctx.font = `700 26px ${FONT_SANS}`;
+      ctx.fillText(footer, W / 2, ty + th - 42);
+    }
+
+    // Paper Grain Texture
+    const pat = ctx.createPattern(grainCanvas, "repeat");
+    ctx.save(); ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+
+  // ==================== UI BINDINGS ====================
+
+  const tplGrid = document.getElementById("tplGrid");
+  const jumpSelect = document.getElementById("jumpSelect");
+  const mainTextInput = document.getElementById("mainTextInput");
+  const tagInput = document.getElementById("tagInput");
+  const footerInput = document.getElementById("footerInput");
+  const ratioSelect = document.getElementById("ratioSelect");
+  const sizeSlider = document.getElementById("sizeSlider");
+  const sizeVal = document.getElementById("sizeVal");
+  const autoSplitChk = document.getElementById("autoSplitChk");
+  const autoHiChk = document.getElementById("autoHiChk");
+  const qIndexBadge = document.getElementById("qIndexBadge");
+  const markUsedBtn = document.getElementById("markUsedBtn");
+
+  function refreshUI() {
+    qIndexBadge.textContent = `第 ${String(state.qIdx + 1).padStart(3, "0")} / ${QUESTIONS.length} 条`;
+    mainTextInput.value = state.text;
+    tagInput.value = state.tag;
+    footerInput.value = state.footer;
+    ratioSelect.value = state.ratio;
+    sizeSlider.value = state.fontSize || 70;
+    sizeVal.textContent = (state.fontSize || 70) + "px";
+    autoSplitChk.checked = state.autoSplit !== false;
+    autoHiChk.checked = state.autoHi !== false;
+    jumpSelect.value = String(state.qIdx);
+
+    const isUsed = !!state.used[state.qIdx];
+    markUsedBtn.textContent = isUsed ? "✅ 已标记用过" : "标记已用";
+    markUsedBtn.className = isUsed ? "btn-gold" : "btn-green";
+
+    tplGrid.innerHTML = "";
+    TEMPLATES.forEach(t => {
+      const b = document.createElement("button");
+      b.className = "tpl-btn" + (state.tpl === t.id ? " active" : "");
+      b.innerHTML = `<span class="swatch" style="background:${t.dot}"></span><span>${t.name}</span>`;
+      b.onclick = () => { state.tpl = t.id; saveState(); refreshUI(); };
+      tplGrid.appendChild(b);
+    });
+
+    renderMain();
+  }
+
+  QUESTIONS.forEach((q, idx) => {
+    const op = document.createElement("option");
+    op.value = String(idx);
+    op.textContent = `${String(idx + 1).padStart(2, "0")}. ${q.slice(0, 12)}...`;
+    jumpSelect.appendChild(op);
+  });
+
+  function selectQuestion(idx) {
+    state.qIdx = (idx + QUESTIONS.length) % QUESTIONS.length;
+    state.text = QUESTIONS[state.qIdx];
+    saveState(); refreshUI();
+  }
+
+  let clickSalt = 1;
+  document.getElementById("prevQBtn").onclick = () => selectQuestion(state.qIdx - 1);
+  document.getElementById("nextQBtn").onclick = () => selectQuestion(state.qIdx + 1);
+  document.getElementById("randQBtn").onclick = () => {
+    const r = createRNG(Date.now() + (clickSalt++));
+    selectQuestion(Math.floor(r() * QUESTIONS.length));
+  };
+  jumpSelect.onchange = () => selectQuestion(parseInt(jumpSelect.value, 10));
+  markUsedBtn.onclick = () => { state.used[state.qIdx] = !state.used[state.qIdx]; saveState(); refreshUI(); };
+  document.getElementById("randTplBtn").onclick = () => {
+    const r = createRNG(Date.now() + (clickSalt++));
+    state.tpl = TEMPLATES[Math.floor(r() * TEMPLATES.length)].id;
+    saveState(); refreshUI();
+  };
+
+  mainTextInput.oninput = () => { state.text = mainTextInput.value; saveState(); renderMain(); };
+  tagInput.oninput = () => { state.tag = tagInput.value; saveState(); renderMain(); };
+  footerInput.oninput = () => { state.footer = footerInput.value; saveState(); renderMain(); };
+  ratioSelect.onchange = () => { state.ratio = ratioSelect.value; saveState(); renderMain(); };
+  sizeSlider.oninput = () => {
+    state.fontSize = parseInt(sizeSlider.value, 10);
+    sizeVal.textContent = state.fontSize + "px";
+    saveState(); renderMain();
+  };
+  autoSplitChk.onchange = () => { state.autoSplit = autoSplitChk.checked; saveState(); renderMain(); };
+  autoHiChk.onchange = () => { state.autoHi = autoHiChk.checked; saveState(); renderMain(); };
+
+  const saveModal = document.getElementById("saveModal");
+  const modalImg = document.getElementById("modalImg");
+  document.getElementById("saveModalBtn").onclick = () => {
+    renderMain();
+    modalImg.src = document.getElementById("canvas").toDataURL("image/png");
+    saveModal.classList.add("show");
+  };
+  document.getElementById("closeModalBtn").onclick = () => saveModal.classList.remove("show");
+  document.getElementById("downloadBtn").onclick = () => {
+    renderMain();
+    const a = document.createElement("a");
+    a.download = `天秤座_${String(state.qIdx + 1).padStart(3, "0")}_${state.tpl}.png`;
+    a.href = document.getElementById("canvas").toDataURL("image/png");
+    a.click();
+  };
+
+  refreshUI();
+})();
+</script>
+</body>
+</html>
