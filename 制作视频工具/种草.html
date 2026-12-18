@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>抖音原生晒物图文工坊 // 全图实拍防限流版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #100F0E;
+    color: #F4EFE6;
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 10px 10px 54px;
+  }
+  .header-bar {
+    max-width: 1120px;
+    margin: 0 auto 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #1C1A17;
+    border: 1px solid #332E29;
+    border-radius: 14px;
+  }
+  .header-title { font-size: 16px; font-weight: 800; color: #8CE09A; }
+  .header-sub { font-size: 11px; color: #A2978B; margin-top: 2px; }
+  .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .app {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 880px) {
+    .app { grid-template-columns: 1fr; gap: 12px; }
+    .preview-col { order: -1; }
+  }
+
+  .card-panel {
+    background: #1B1917;
+    border: 1px solid #2F2A25;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .sec-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: #F2BE72;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-gold { background: #F2BE72; color: #161310; }
+  .btn-dark { background: #2A2521; color: #EDE3D2; border: 1px solid #403831; }
+  .btn-coral { background: #FF3B5C; color: #FFFFFF; }
+  .btn-green { background: #2B7A53; color: #E8F9EF; }
+  .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 8px; }
+
+  textarea, input[type="text"], select {
+    width: 100%;
+    background: #11100F;
+    border: 1px solid #3C352E;
+    color: #F5EFE6;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+  }
+  textarea { min-height: 70px; line-height: 1.5; resize: vertical; }
+  textarea:focus, input:focus, select:focus { border-color: #8CE09A; }
+
+  .mode-switch {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #132218;
+    border: 1px solid #2D5A3B;
+    color: #A8F0B6;
+    padding: 6px 11px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mode-switch input { width: 16px; height: 16px; accent-color: #5CE07D; }
+
+  .preset-scroll {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  @media (max-width: 520px) { .preset-scroll { grid-template-columns: repeat(2, 1fr); } }
+  .preset-btn {
+    padding: 8px;
+    background: #24201C;
+    border: 1px solid #39322B;
+    color: #DDD4C8;
+    border-radius: 10px;
+    font-size: 12px;
+    text-align: left;
+    line-height: 1.3;
+  }
+  .preset-btn small { display: block; font-size: 10px; color: #94897E; font-weight: 500; margin-top: 2px; }
+  .preset-btn.active { background: #8CE09A; color: #101A13; border-color: #8CE09A; }
+  .preset-btn.active small { color: #1D3D24; }
+
+  .page-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: #12100E;
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid #312B25;
+  }
+  .page-tab {
+    background: transparent;
+    color: #A69C90;
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .page-tab small { display: block; font-size: 10px; opacity: 0.78; font-weight: 500; }
+  .page-tab.active { background: #262E28; color: #8CE09A; border: 1px solid #44634C; }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .field-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #A69C90; }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #141210;
+    border: 1px solid #332E28;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 11px;
+    color: #CFC5B9;
+  }
+  .slider-row input[type="range"] { flex: 1; accent-color: #8CE09A; }
+
+  .skin-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .skin-btn {
+    padding: 8px 6px;
+    border-radius: 10px;
+    background: #25211D;
+    color: #D8CFC4;
+    border: 1px solid #39332C;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .skin-btn.active { background: #F2BE72; color: #161310; border-color: #F2BE72; font-weight: 800; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); flex-shrink: 0; }
+
+  .upload-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    background: #131B15;
+    border: 1px dashed #456E4F;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .upload-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #8CE09A;
+    color: #0E1A11;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  input[type="file"] { display: none; }
+
+  .copy-box {
+    background: #131110;
+    border: 1px solid #332D27;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .warn-banner {
+    background: rgba(255, 77, 79, 0.14);
+    border: 1px solid rgba(255, 77, 79, 0.45);
+    color: #FF9C9E;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.5;
+    display: none;
+  }
+  .warn-banner.show { display: block; }
+  .ok-banner {
+    background: rgba(92, 224, 125, 0.1);
+    border: 1px solid rgba(92, 224, 125, 0.35);
+    color: #93F2AA;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .preview-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 10px;
+  }
+  @media (max-width: 880px) { .preview-col { position: static; } }
+  .toggle-pill {
+    width: 100%;
+    max-width: 395px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1C1A17;
+    border: 1px solid #352F29;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    color: #E3DACF;
+    cursor: pointer;
+  }
+  .toggle-pill input { width: 17px; height: 17px; accent-color: #FF3B5C; }
+  .canvas-frame {
+    width: 100%;
+    max-width: 365px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #3A332C;
+    background: #0D0C0B;
+  }
+  @media (min-width: 881px) { .canvas-frame { max-width: 395px; } }
+  canvas { display: block; width: 100%; height: auto; }
+
+  .mini-thumbs {
+    width: 100%;
+    max-width: 395px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .thumb-item {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid #2E2924;
+    cursor: pointer;
+    position: relative;
+    background: #181614;
+  }
+  .thumb-item.active { border-color: #8CE09A; }
+  .thumb-item canvas { width: 100%; height: auto; display: block; }
+  .thumb-badge {
+    position: absolute; bottom: 3px; left: 3px;
+    background: rgba(0,0,0,0.75); color: #8CE09A;
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+  }
+
+  .action-row {
+    width: 100%;
+    max-width: 395px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(6, 5, 4, 0.94);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: flex-start;
+    padding: 18px 14px 30px; z-index: 99; gap: 12px;
+    overflow-y: auto;
+  }
+  .modal-bg.show { display: flex; }
+  .modal-tip { font-size: 14px; font-weight: 700; color: #FFE17D; text-align: center; }
+  .modal-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    width: 100%;
+    max-width: 960px;
+  }
+  .modal-card {
+    background: #1C1A17;
+    border: 1px solid #3A332C;
+    border-radius: 12px;
+    padding: 8px;
+    text-align: center;
+  }
+  .modal-card span { display: block; font-size: 12px; color: #8CE09A; font-weight: 700; margin-bottom: 6px; }
+  .modal-card img { width: 100%; border-radius: 8px; display: block; }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+  <div>
+    <div class="header-title">🌿 抖音原生晒物图文工坊 // 防限流实拍版</div>
+    <div class="header-sub">4页全实拍产品主角 · 去硬广零逼单 · 极限词/推销词/迷信词自动检测</div>
+  </div>
+  <div class="header-right">
+    <label class="mode-switch" title="开启后隐藏所有价格贴纸与下单提示，纯原生分享防限流">
+      <input id="nativeModeChk" type="checkbox" checked>
+      <span>纯原生防限流模式</span>
+    </label>
+    <select id="ratioSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+      <option value="3:4">3:4 图文比例</option>
+      <option value="9:16">9:16 全屏竖图</option>
+    </select>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Left Panel -->
+  <div class="card-panel">
+    <div class="sec-label">
+      <span>1. 选择原生种草剧本（完全不写逼单词，真人口吻分享）</span>
+    </div>
+    <div class="preset-scroll" id="presetGrid"></div>
+
+    <div id="promoPriceBox" style="display:none;background:#141210;padding:10px;border-radius:12px;border:1px solid #362F28;">
+      <div class="sec-label" style="margin-bottom:6px;"><span>附加标签（仅关闭纯原生模式时显示）</span></div>
+      <div class="row-2">
+        <label class="field-wrap">展示短名称
+          <input id="prodNameInput" type="text">
+        </label>
+        <label class="field-wrap">参考价数字 (¥)
+          <input id="promoPriceInput" type="text">
+        </label>
+      </div>
+    </div>
+
+    <div class="sec-label" style="margin-top:4px;">
+      <span>2. 逐页上传不同角度实拍图 & 编辑文字（共 4 页）</span>
+      <span id="pageRoleHint" style="color:#8CE09A;">P1 氛围首图</span>
+    </div>
+    <div class="page-tabs" id="pageTabs"></div>
+
+    <!-- Upload Box placed right at top of page editor because EVERY slide should have a photo -->
+    <div class="upload-box">
+      <label class="upload-label">
+        📷 上传第 <span id="upPageNum">1</span> 页产品实拍图
+        <input id="imgFileInput" type="file" accept="image/*">
+      </label>
+      <button class="btn-dark btn-sm" id="clearImgBtn">清空本页图</button>
+      <select id="layoutModeSelect" style="width:auto;padding:5px 8px;font-size:11px;flex:1;min-width:120px;">
+        <option value="top_text">上字下图（大实拍主角）</option>
+        <option value="polaroid">拍立得晒物风</option>
+        <option value="full_photo">大图覆字（电影氛围感）</option>
+      </select>
+    </div>
+
+    <div class="row-3" id="imgAdjustRow">
+      <div class="slider-row" style="padding:5px 8px;">
+        <span>缩放</span>
+        <input id="imgScaleSlider" type="range" min="0.75" max="2.2" step="0.05">
+      </div>
+      <div class="slider-row" style="padding:5px 8px;">
+        <span>左右</span>
+        <input id="imgXSlider" type="range" min="-220" max="220" step="5">
+      </div>
+      <div class="slider-row" style="padding:5px 8px;">
+        <span>上下</span>
+        <input id="imgYSlider" type="range" min="-220" max="220" step="5">
+      </div>
+    </div>
+
+    <div class="row-2">
+      <label class="field-wrap">角落小标记（如日期/话题，可留空）
+        <input id="pTagInput" type="text">
+      </label>
+      <label class="field-wrap">图片配文/小标签（极简即可）
+        <input id="pSubInput" type="text">
+      </label>
+    </div>
+
+    <label class="field-wrap">本页分享主句（建议精简 1~2 句，用 **词** 高亮）
+      <textarea id="pTitleInput"></textarea>
+    </label>
+
+    <div class="slider-row">
+      <span>文字字号</span>
+      <input id="fontSizeSlider" type="range" min="36" max="76" step="2">
+      <span id="fontSizeVal" style="color:#8CE09A;font-weight:800;min-width:40px;text-align:right;">48px</span>
+    </div>
+
+    <div class="sec-label" style="margin-top:4px;">
+      <span>3. 整套风格皮肤（自然分享风）</span>
+    </div>
+    <div class="skin-grid" id="skinGrid"></div>
+
+    <div class="sec-label" style="margin-top:4px;">
+      <span>4. 发布文案 & 三重防限流自检（自动扫词）</span>
+      <button class="btn-dark btn-sm" id="genCopyBtn">✨ 生成原生文案</button>
+    </div>
+    <div class="copy-box">
+      <div class="warn-banner" id="warnBanner"></div>
+      <div class="ok-banner" id="okBanner">✅ 暂未检测到硬广逼单词、极限词或迷信违规词，可放心走自然流！</div>
+      <label class="field-wrap">抖音发布标题与话题（口吻越像真人日常越好）
+        <textarea id="dyCaptionInput" style="min-height:76px;font-size:12px;"></textarea>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-dark btn-sm" id="copyCaptionBtn">📋 复制发布文案</button>
+        <button class="btn-dark btn-sm" id="copyCommentBtn">💬 复制自然互动首评</button>
+        <span id="copyToast" style="font-size:11px;color:#8CE09A;align-self:center;"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Preview Column -->
+  <div class="preview-col">
+    <label class="toggle-pill">
+      <span>📱 模拟抖音界面遮挡（确认图片主角/字不被挡）</span>
+      <input id="overlayChk" type="checkbox" checked>
+    </label>
+
+    <div class="canvas-frame">
+      <canvas id="canvas" width="1080" height="1440"></canvas>
+    </div>
+
+    <div class="mini-thumbs" id="miniThumbs"></div>
+
+    <div class="action-row">
+      <button class="btn-gold" id="exportAllModalBtn">📱 生成全套 4 图 (长按保存)</button>
+      <button class="btn-coral" id="downloadCurrentBtn">⬇ 下载当前页 PNG</button>
+    </div>
+    <button class="btn-green" id="downloadAllBtn" style="width:100%;max-width:395px;">📦 一键连续下载 P1~P4 全套高清图</button>
+    <div style="font-size:11px;color:#8D8378;text-align:center;max-width:395px;">
+      💡 小技巧：4 张图放同一个产品的【不同角度实拍图】，系统识别为优质晒物，挂链接照样跑自然流！
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Image Save Modal -->
+<div class="modal-bg" id="saveModal">
+  <div class="modal-tip">👆 长按下方每张图片即可保存进手机相册（已自动移除红框辅助层）</div>
+  <div class="modal-gallery" id="modalGallery"></div>
+  <button class="btn-dark" id="closeModalBtn" style="padding:10px 32px;">返回继续编辑</button>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const FONT_SANS = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const FONT_SERIF = '"Songti SC", "Noto Serif CJK SC", "SimSun", serif';
+  const FONT_MONO = '"SF Mono", "Menlo", "Consolas", monospace';
+  const STORE_KEY = "douyin_native_seeding_v2";
+
+  const SKINS = [
+    {
+      id: "cream_diary", name: "奶油手记风", dot: "#EAE0D3",
+      bg: "#F8F4EE", card: "#FFFFFF", border: "#E3D9CB",
+      text: "#2A241E", sub: "#7D7267", accent: "#B56A45",
+      hiBg: "rgba(244, 206, 152, 0.72)", hiTxt: "#2A241E",
+      badgeBg: "#EFE5D8", badgeTxt: "#6B5542", font: FONT_SANS
+    },
+    {
+      id: "ios_note", name: "真实备忘录", dot: "#F7D046",
+      bg: "#FBF9F4", card: "#FFFFFF", border: "#E8E0D0",
+      text: "#1A1918", sub: "#756E65", accent: "#D4951A",
+      hiBg: "rgba(255, 224, 72, 0.84)", hiTxt: "#1A1918",
+      badgeBg: "#FFF2B2", badgeTxt: "#6B4E08", font: FONT_SANS
+    },
+    {
+      id: "film_night", name: "晚风胶片感", dot: "#3A3138",
+      bg: "#171418", card: "#221D24", border: "#3D3440",
+      text: "#F7F0E6", sub: "#B0A2AD", accent: "#E8B878",
+      hiBg: "rgba(232, 184, 120, 0.25)", hiTxt: "#FFE2AE",
+      badgeBg: "#2E2630", badgeTxt: "#E8B878", font: FONT_SERIF
+    },
+    {
+      id: "minimal_white", name: "杂志极简白", dot: "#FFFFFF",
+      bg: "#FFFFFF", card: "#F7F7F7", border: "#E5E5E5",
+      text: "#141414", sub: "#737373", accent: "#141414",
+      hiBg: "rgba(255, 232, 102, 0.8)", hiTxt: "#141414",
+      badgeBg: "#F0F0F0", badgeTxt: "#333333", font: FONT_SANS
+    },
+    {
+      id: "matcha_soft", name: "森系薄荷绿", dot: "#A9CBB7",
+      bg: "#EEF4F0", card: "#FFFFFF", border: "#CFE0D5",
+      text: "#1D2B22", sub: "#5E7366", accent: "#397856",
+      hiBg: "rgba(166, 224, 185, 0.72)", hiTxt: "#13291B",
+      badgeBg: "#DCECE2", badgeTxt: "#26593C", font: FONT_SANS
+    },
+    {
+      id: "warm_kraft", name: "复古牛皮纸", dot: "#D6B78C",
+      bg: "#EFE3D0", card: "#FAF5EB", border: "#CEB796",
+      text: "#2B2118", sub: "#7A6855", accent: "#9E4234",
+      hiBg: "rgba(240, 198, 120, 0.7)", hiTxt: "#7A2015",
+      badgeBg: "#E3CFAF", badgeTxt: "#543D28", font: FONT_SERIF
+    }
+  ];
+
+  // Pure organic, zero hard-sell presets (every slide designed around real photos!)
+  const PRESETS = [
+    {
+      id: "libra_lamp",
+      title: "♎ 天秤座独居角落",
+      desc: "夜灯/香薰/桌面氛围物",
+      skin: "film_night",
+      productName: "柔光小夜灯",
+      promoPrice: "39",
+      captionSeed: "天秤座到了晚上真的特别容易安静下来，关掉大灯只留这一盏暖光听歌发呆，房间一下就变成避风港了。\n#天秤座 #独居女生 #房间布置 #治愈系小物",
+      commentSeed: "我开的是最暖那一档光，拍出来肉眼看还要温柔一点，晚上睡觉开着很安心🌙",
+      pages: [
+        { roleHint: "P1 氛围场景首图", tag: "天秤座的夜晚", title: "晚上关掉大灯，**房间里一定要有这样一束暖光**", sub: "睡前听歌发呆的小角落", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 近景质感细节", tag: "细节实拍", title: "磨砂质感配暖黄柔光，**直视也完全不刺眼**", sub: "天秤座真的受不了廉价塑料感", layoutMode: "polaroid", fontSize: 44 },
+        { roleHint: "P3 桌面真实使用", tag: "日常碎片", title: "摆在床头或书桌一角，**随手一拍都很有电影感**", sub: "三档亮度可以自己调", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 总结碎碎念", tag: "生活小确幸", title: "大概这就是独居的幸福感吧，**几十块换一整晚好心情**", sub: "记录一下最近很喜欢的小物件", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    },
+    {
+      id: "libra_scent",
+      title: "🕯️ 天秤座气味控",
+      desc: "香薰/蜡烛/护手霜晒物",
+      skin: "cream_diary",
+      productName: "木质调香薰",
+      promoPrice: "29.9",
+      captionSeed: "天秤座真的对好闻的味道毫无抵抗力，每次回家推开门闻到淡淡的木质雪松香，一天的疲惫都散了一半。\n#天秤座女生 #居家香薰 #租房幸福感 #好闻的味道",
+      commentSeed: "这个是偏清冷的那种木质调，不甜不腻，放床头闻着很放松～",
+      pages: [
+        { roleHint: "P1 整体晒物图", tag: "重度气味控", title: "每次推开门闻到这个味道，**都会觉得回家真好**", sub: "属于天秤座的安静仪式感", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 质地与细节", tag: "实拍特写", title: "淡淡的清冷木质调，**完全没有刺鼻香精味**", sub: "近看瓶身磨砂感很舒服", layoutMode: "polaroid", fontSize: 44 },
+        { roleHint: "P3 房间摆放图", tag: "租房小角落", title: "不需要大动干戈装修，**一个小摆件就能改变房间氛围**", sub: "下班后的治愈时刻", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 真实感受收尾", tag: "自用记录", title: "用空瓶子还能顺手插两支干花，**颜值控真的会爱**", sub: "生活中的微小治愈", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    },
+    {
+      id: "gift_share",
+      title: "🎁 闺蜜礼物开箱",
+      desc: "饰品/水杯/礼盒真实开箱",
+      skin: "ios_note",
+      productName: "银色手链",
+      promoPrice: "79",
+      captionSeed: "挑来挑去还是选了这个送给天秤座闺蜜，拆开礼盒的那一刻她眼睛都亮了，果然简单又精致的东西最耐看。\n#送闺蜜礼物 #生日礼物 #日常穿搭 #开箱",
+      commentSeed: "配了小礼盒和擦银布，日常搭白T恤或者小裙子都很好看✨",
+      pages: [
+        { roleHint: "P1 礼盒开箱首图", tag: "礼物开箱记录", title: "送给颜值控闺蜜的礼物，**拆开真的有被惊喜到**", sub: "简简单单反而最耐看", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 上手/佩戴实拍", tag: "自然光实拍", title: "阳光下细细的闪很温柔，**显得手腕特别纤细**", sub: "日常通勤戴也不夸张", layoutMode: "polaroid", fontSize: 46 },
+        { roleHint: "P3 细节做工特写", tag: "质感细节", title: "扣环和做工都很干净利落，**百搭不挑衣服**", sub: "配卫衣或小裙子都合适", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 日常合拍收尾", tag: "友情碎片", title: "能被天天戴在手腕上的小礼物，**每次看到都会想起对方**", sub: "生活需要一点小浪漫", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    },
+    {
+      id: "desk_clean",
+      title: "💻 桌面整洁好物",
+      desc: "收纳/杯子/文具控晒物",
+      skin: "minimal_white",
+      productName: "桌面收纳盒",
+      promoPrice: "26",
+      captionSeed: "桌面一乱心就烦的天秤座举手🙋 把杂物收进同色系桌面小物之后，坐在桌前看书学习都静得下心了。\n#桌面改造 #收纳控 #极简生活 #好物分享",
+      commentSeed: "强迫症看着整整齐齐的桌面真的太解压了，拿取东西也顺手很多！",
+      pages: [
+        { roleHint: "P1 整洁桌面全景", tag: "桌面整理日记", title: "桌面一乱心情就跟着烦躁，**收拾整齐瞬间舒服了**", sub: "强迫症看了极度舒适", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 装物前后对比", tag: "收纳实拍", title: "零零碎碎的小东西全归位，**找起来一目了然**", sub: "省下好多桌面空间", layoutMode: "polaroid", fontSize: 46 },
+        { roleHint: "P3 边角做工细节", tag: "实拍细节", title: "边缘摸起来圆润厚实，**摆在白桌子上很耐看**", sub: "简单的米白色百搭", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 沉浸办公学习", tag: "日常打卡", title: "环境清爽了，**坐在桌前看书办公效率都高了不少**", sub: "好好生活从整理书桌开始", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    },
+    {
+      id: "snack_moment",
+      title: "☕ 下午茶日常晒物",
+      desc: "零食/咖啡/茶饮真实分享",
+      skin: "warm_kraft",
+      productName: "海盐黑巧脆饼",
+      promoPrice: "19.9",
+      captionSeed: "下午三点困到睁不开眼，泡一杯冰美式配两块海盐黑巧薄脆，微苦带一点咸香，一口咔嚓脆直接续命。\n#下午茶 #追剧零食 #办公室零食 #日常碎片",
+      commentSeed: "我不爱吃太甜的零食，这个黑巧味刚好微苦不腻，配咖啡绝配☕",
+      pages: [
+        { roleHint: "P1 下午茶合拍", tag: "下午茶时刻", title: "困到睁不开眼的下午三点，**全靠这口咔嚓脆续命**", sub: "微苦黑巧配一点点海盐", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 掰开细节特写", tag: "食物实拍", title: "薄薄一片咬下去很酥脆，**甜度克制完全不腻嗓子**", sub: "配美式或者热牛奶都香", layoutMode: "polaroid", fontSize: 44 },
+        { roleHint: "P3 独立包装展示", tag: "随身小包", title: "里面都是独立小包装，**塞两包在通勤包里刚刚好**", sub: "不怕拆开吃不完受潮", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 追剧夜宵场景", tag: "追剧日常", title: "晚上窝在沙发追剧嘴巴寂寞，**吃两块解馋又没啥负担**", sub: "打工人日常小快乐", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    },
+    {
+      id: "blank_native",
+      title: "✨ 空白原生晒物",
+      desc: "自由填写任意日常分享",
+      skin: "cream_diary",
+      productName: "日常小物",
+      promoPrice: "39",
+      captionSeed: "分享一个最近用得挺顺手的小物件，简简单单却很提升日常幸福感。\n#日常分享 #生活碎片 #好物记录",
+      commentSeed: "用了段时间觉得挺顺手的，拍几张图记录一下～",
+      pages: [
+        { roleHint: "P1 整体氛围首图", tag: "生活记录", title: "写一句真实的生活感受，**吸引同类人停下来看**", sub: "放一张最美的主场景实拍", layoutMode: "top_text", fontSize: 48 },
+        { roleHint: "P2 细节质感特写", tag: "细节实拍", title: "上传一张近景特写，**展示材质、颜色或做工**", sub: "补充一句真实细节体验", layoutMode: "polaroid", fontSize: 46 },
+        { roleHint: "P3 使用场景展示", tag: "日常使用", title: "拍一张放在桌面上或手里的样子，**更有代入感**", sub: "真实场景最打动人", layoutMode: "top_text", fontSize: 46 },
+        { roleHint: "P4 碎碎念收尾", tag: "随手记", title: "不需要写任何推销词，**只留下一句真诚的总结**", sub: "喜欢的人自然会去看链接", layoutMode: "full_photo", fontSize: 44 }
+      ]
+    }
+  ];
+
+  // Triple Compliance Checker: Extreme words + Hard-sell words + Superstition words
+  const EXTREME_WORDS = ["第一", "唯一", "最好", "最棒", "最便宜", "全网最低", "绝对", "100%", "根治", "包治", "神效", "特效", "永久", "国家级", "顶级", "极品", "天花板"];
+  const HARDSELL_WORDS = ["下单", "抢购", "小黄车", "购物车", "点左下角", "戳左下角", "原价", "到手价", "秒杀", "必买", "快冲", "赶紧拍", "最后几单", "限时福利", "买它", "链接在"];
+  const MYSTIC_WORDS = ["转运", "招财", "旺桃花", "旺夫", "旺事业", "辟邪", "逢凶化吉", "改运", "带来好运", "磁场能量"];
+
+  let state = loadState();
+  const pageImages = [null, null, null, null];
+
+  function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && Array.isArray(s.pages) && s.pages.length === 4) return s;
+    } catch (_) {}
+    const p = PRESETS[0];
+    return {
+      presetId: p.id,
+      skin: p.skin,
+      ratio: "3:4",
+      nativeMode: true,
+      showOverlay: true,
+      activePage: 0,
+      productName: p.productName,
+      promoPrice: p.promoPrice,
+      dyCaption: p.captionSeed,
+      commentSeed: p.commentSeed,
+      pages: deepClone(p.pages).map(pg => ({ ...pg, imgScale: 1, imgX: 0, imgY: 0 }))
+    };
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  const grainCanvas = document.createElement("canvas");
+  grainCanvas.width = 256; grainCanvas.height = 256;
+  const gCtx = grainCanvas.getContext("2d");
+  const gImg = gCtx.createImageData(256, 256);
+  let gSeed = 20261218;
+  function grng() { gSeed = (gSeed * 1664525 + 1013904223) >>> 0; return gSeed / 4294967296; }
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const d = grng() > 0.5;
+    gImg.data[i] = d ? 18 : 250;
+    gImg.data[i + 1] = d ? 16 : 246;
+    gImg.data[i + 2] = d ? 14 : 238;
+    gImg.data[i + 3] = Math.floor(grng() * 10);
+  }
+  gCtx.putImageData(gImg, 0, 0);
+
+  // ==================== DRAWING HELPERS ====================
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function fillRound(ctx, x, y, w, h, r, fill, stroke, lw) {
+    roundRect(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw || 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function parseTokens(text) {
+    const str = String(text || "");
+    const tokens = [];
+    if (str.includes("**")) {
+      let i = 0;
+      while (i < str.length) {
+        if (str.startsWith("**", i)) {
+          const end = str.indexOf("**", i + 2);
+          if (end !== -1) {
+            for (let k = i + 2; k < end; k++) tokens.push({ ch: str[k], hi: true });
+            i = end + 2; continue;
+          }
+        }
+        tokens.push({ ch: str[i], hi: false });
+        i++;
+      }
+      return tokens;
+    }
+    const lastPunc = Math.max(str.lastIndexOf("，"), str.lastIndexOf("？", str.length - 2));
+    const hiStart = (lastPunc !== -1 && str.length - lastPunc <= 16 && str.length - lastPunc >= 3) ? lastPunc + 1 : -1;
+    for (let i = 0; i < str.length; i++) {
+      tokens.push({ ch: str[i], hi: (hiStart !== -1 && i >= hiStart) });
+    }
+    return tokens;
+  }
+
+  function layoutLines(ctx, tokens, maxW) {
+    const lines = [];
+    let line = [], lineW = 0;
+    const noStart = "，。？！、：；”’）)]}.,?!";
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.ch === "\n") { lines.push(line); line = []; lineW = 0; continue; }
+      const w = ctx.measureText(tk.ch).width;
+      if (lineW + w > maxW && line.length > 0 && !noStart.includes(tk.ch)) {
+        lines.push(line); line = [tk]; lineW = w;
+      } else {
+        line.push(tk); lineW += w;
+      }
+    }
+    if (line.length > 0) lines.push(line);
+    return lines;
+  }
+
+  function drawRichText(ctx, text, x, yTop, maxW, maxH, baseSize, fontFam, baseCol, hiTxtCol, hiBgCol, align) {
+    let fSize = baseSize;
+    let lines = [], lineH = 0;
+    const tokens = parseTokens(text);
+    while (fSize >= 28) {
+      lineH = Math.round(fSize * 1.44);
+      ctx.font = `800 ${fSize}px ${fontFam}`;
+      lines = layoutLines(ctx, tokens, maxW);
+      if (lines.length * lineH <= maxH) break;
+      fSize -= 3;
+    }
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    for (let r = 0; r < lines.length; r++) {
+      const ln = lines[r];
+      let lineW = 0;
+      for (let c = 0; c < ln.length; c++) lineW += ctx.measureText(ln[c].ch).width;
+      let cx = align === "center" ? (x - lineW / 2) : x;
+      const cy = yTop + r * lineH + lineH * 0.5;
+
+      if (hiBgCol) {
+        let runStart = null, curX = cx;
+        for (let c = 0; c <= ln.length; c++) {
+          const isHi = c < ln.length && ln[c].hi;
+          const cw = c < ln.length ? ctx.measureText(ln[c].ch).width : 0;
+          if (isHi && runStart === null) runStart = curX;
+          else if (!isHi && runStart !== null) {
+            fillRound(ctx, runStart - 5, cy - fSize * 0.27, curX - runStart + 10, fSize * 0.68, 8, hiBgCol);
+            runStart = null;
+          }
+          curX += cw;
+        }
+      }
+      for (let c = 0; c < ln.length; c++) {
+        const ch = ln[c].ch;
+        ctx.fillStyle = ln[c].hi ? hiTxtCol : baseCol;
+        ctx.fillText(ch, cx, cy);
+        cx += ctx.measureText(ch).width;
+      }
+    }
+    return lines.length * lineH;
+  }
+
+  function drawPhotoBox(ctx, imgObj, page, pageIdx, x, y, w, h, radius, skin) {
+    ctx.save();
+    roundRect(ctx, x, y, w, h, radius);
+    ctx.clip();
+    if (imgObj) {
+      const scale = page.imgScale || 1;
+      const ox = page.imgX || 0;
+      const oy = page.imgY || 0;
+      const ir = imgObj.width / imgObj.height;
+      const br = w / h;
+      let dw, dh;
+      if (ir > br) { dh = h * scale; dw = dh * ir; }
+      else { dw = w * scale; dh = dw / ir; }
+      ctx.fillStyle = skin.card;
+      ctx.fillRect(x, y, w, h);
+      ctx.drawImage(imgObj, x + (w - dw) / 2 + ox, y + (h - dh) / 2 + oy, dw, dh);
+    } else {
+      ctx.fillStyle = skin.card;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = skin.border;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([14, 12]);
+      roundRect(ctx, x + 22, y + 22, w - 44, h - 44, 16);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = skin.accent; ctx.font = `800 32px ${FONT_SANS}`;
+      ctx.fillText(`📷 点击左侧上传第 ${pageIdx + 1} 张产品实拍图`, x + w / 2, y + h / 2 - 22);
+      ctx.fillStyle = skin.sub; ctx.font = `600 24px ${FONT_SANS}`;
+      ctx.fillText(page.roleHint || "建议4张放不同角度/场景，真实晒物更跑量", x + w / 2, y + h / 2 + 28);
+    }
+    ctx.restore();
+  }
+
+  function drawDouyinOverlay(ctx, W, H) {
+    ctx.save();
+    const safeBottom = H - 295;
+    const safeRight = W - 138;
+    ctx.strokeStyle = "rgba(255, 59, 92, 0.72)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 10]);
+    roundRect(ctx, 24, 125, safeRight - 24, safeBottom - 125, 18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    fillRound(ctx, 36, 134, 420, 36, 8, "rgba(255, 59, 92, 0.85)");
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#FFFFFF"; ctx.font = `700 19px ${FONT_SANS}`;
+    ctx.fillText("⚠ 红框内为安全区，导出时自动隐藏本遮罩", 48, 152);
+
+    ctx.fillStyle = "rgba(0,0,0,0.24)";
+    ctx.fillRect(0, 0, W, 114);
+    ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = `800 28px ${FONT_SANS}`;
+    ctx.fillText("关注    发现    推荐", W / 2, 70);
+
+    const rx = W - 74;
+    const icons = ["👤", "❤️\n1.2w", "💬\n368", "⭐\n890", "↗\n214"];
+    let ry = H * 0.45;
+    icons.forEach((ic, idx) => {
+      ctx.fillStyle = "rgba(20, 20, 20, 0.52)";
+      ctx.beginPath(); ctx.arc(rx, ry, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = "center"; ctx.fillStyle = "#FFFFFF";
+      ctx.font = idx === 0 ? `700 28px ${FONT_SANS}` : `700 21px ${FONT_SANS}`;
+      const parts = ic.split("\n");
+      ctx.fillText(parts[0], rx, parts.length > 1 ? ry - 6 : ry);
+      if (parts[1]) { ctx.font = `700 17px ${FONT_SANS}`; ctx.fillText(parts[1], rx, ry + 40); }
+      ry += 114;
+    });
+
+    const bg = ctx.createLinearGradient(0, H - 310, 0, H);
+    bg.addColorStop(0, "rgba(0,0,0,0)");
+    bg.addColorStop(0.35, "rgba(0,0,0,0.58)");
+    bg.addColorStop(1, "rgba(0,0,0,0.82)");
+    ctx.fillStyle = bg; ctx.fillRect(0, H - 310, W, 310);
+
+    // Douyin native product anchor preview
+    const cy = H - 252;
+    fillRound(ctx, 34, cy, 410, 52, 12, "rgba(30, 28, 26, 0.88)", "rgba(255,255,255,0.22)", 1.5);
+    fillRound(ctx, 42, cy + 7, 38, 38, 8, "#FFD23F");
+    ctx.textAlign = "center"; ctx.fillStyle = "#161310"; ctx.font = `900 20px ${FONT_SANS}`;
+    ctx.fillText("🛒", 61, cy + 27);
+    ctx.textAlign = "left"; ctx.fillStyle = "#FFFFFF"; ctx.font = `700 22px ${FONT_SANS}`;
+    ctx.fillText(`购物 | ${state.productName} >`, 92, cy + 27, 335);
+
+    ctx.fillStyle = "#FFFFFF"; ctx.font = `800 28px ${FONT_SANS}`;
+    ctx.fillText("@你的抖音号", 36, H - 152);
+    ctx.fillStyle = "rgba(255,255,255,0.86)"; ctx.font = `500 24px ${FONT_SANS}`;
+    ctx.fillText("纯日常分享文案会显示在这里...", 36, H - 106);
+    ctx.restore();
+  }
+
+  // ==================== MAIN PAGE RENDERER ====================
+
+  function renderPage(pageIdx, targetCanvas, withOverlay) {
+    const W = 1080;
+    const H = state.ratio === "9:16" ? 1920 : 1440;
+    if (targetCanvas.width !== W || targetCanvas.height !== H) {
+      targetCanvas.width = W; targetCanvas.height = H;
+    }
+    const ctx = targetCanvas.getContext("2d");
+    const page = state.pages[pageIdx];
+    const skin = SKINS.find(s => s.id === state.skin) || SKINS[0];
+    const imgObj = pageImages[pageIdx];
+
+    const safeLeft = 66;
+    const safeRight = W - 144;
+    const safeW = safeRight - safeLeft;
+    const safeBottom = H - 300;
+    const mode = page.layoutMode || "top_text";
+
+    // Background
+    ctx.fillStyle = skin.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (skin.id === "ios_note") {
+      ctx.strokeStyle = "rgba(0,0,0,0.038)"; ctx.lineWidth = 2;
+      for (let ly = 195; ly < H - 100; ly += 82) {
+        ctx.beginPath(); ctx.moveTo(54, ly); ctx.lineTo(W - 54, ly); ctx.stroke();
+      }
+      ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillStyle = skin.accent; ctx.font = `700 28px ${FONT_SANS}`;
+      ctx.fillText("‹ 备忘录", 64, 92);
+    }
+
+    if (mode === "full_photo") {
+      // Full-bleed atmospheric photo with soft bottom editorial card (looks 100% like native photo post!)
+      drawPhotoBox(ctx, imgObj, page, pageIdx, 40, 128, W - 80, safeBottom - 135, 28, skin);
+
+      // Subtle top-left corner tag
+      if (page.tag) {
+        ctx.font = `700 24px ${FONT_SANS}`;
+        const tw = Math.min(safeW, ctx.measureText(page.tag).width + 44);
+        fillRound(ctx, safeLeft, 154, tw, 48, 24, "rgba(20, 18, 16, 0.58)");
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(page.tag, safeLeft + tw / 2, 178, tw - 20);
+      }
+
+      // Clean floating text glass card at bottom of photo (well above Douyin caption area)
+      const cardH = 240;
+      const cardY = safeBottom - cardH - 22;
+      fillRound(ctx, safeLeft, cardY, safeW, cardH, 22, "rgba(255, 255, 255, 0.90)");
+      const usedH = drawRichText(ctx, page.title, safeLeft + 30, cardY + 28, safeW - 60, 130, Math.min(44, page.fontSize || 44), skin.font, "#1E1A17", "#9C3228", "rgba(255, 224, 92, 0.72)", "left");
+      if (page.sub) {
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#6E645A"; ctx.font = `600 24px ${FONT_SANS}`;
+        ctx.fillText(page.sub, safeLeft + 30, cardY + 48 + usedH + 14, safeW - 60);
+      }
+    }
+
+    else if (mode === "polaroid") {
+      // Polaroid / Diary Photo Card
+      const cardX = 62, cardY = 142, cardW = W - 124, cardH = safeBottom - cardY - 14;
+      fillRound(ctx, cardX + 8, cardY + 12, cardW, cardH, 16, "rgba(0,0,0,0.14)");
+      fillRound(ctx, cardX, cardY, cardW, cardH, 16, "#FFFFFF", skin.border, 2);
+
+      const pad = 28;
+      const photoH = cardH * 0.68;
+      drawPhotoBox(ctx, imgObj, page, pageIdx, cardX + pad, cardY + pad, cardW - pad * 2, photoH, 10, skin);
+
+      const textStartY = cardY + pad + photoH + 26;
+      const usedH = drawRichText(ctx, page.title, cardX + pad + 8, textStartY, cardW - pad * 2 - 16, cardH - photoH - 110, page.fontSize || 44, skin.font, "#24201C", "#A83B2E", "rgba(255, 224, 102, 0.65)", "left");
+
+      if (page.sub || page.tag) {
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#7D7267"; ctx.font = `600 24px ${FONT_SANS}`;
+        ctx.fillText(`${page.tag ? page.tag + " · " : ""}${page.sub || ""}`, cardX + pad + 8, Math.min(cardY + cardH - 34, textStartY + usedH + 26), cardW - pad * 2 - 90);
+      }
+    }
+
+    else {
+      // Default: Clean Top Note + Huge Product Photo Showcase (65%+ image area!)
+      let curY = 142;
+      if (page.tag) {
+        ctx.font = `700 26px ${FONT_SANS}`;
+        const tw = Math.min(safeW, ctx.measureText(page.tag).width + 46);
+        fillRound(ctx, safeLeft, curY, tw, 50, 25, skin.badgeBg);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = skin.badgeTxt;
+        ctx.fillText(page.tag, safeLeft + tw / 2, curY + 25, tw - 20);
+        curY += 74;
+      }
+
+      const usedH = drawRichText(ctx, page.title, safeLeft, curY, safeW, 220, page.fontSize || 48, skin.font, skin.text, skin.hiTxt, skin.hiBg, "left");
+      curY += usedH + 18;
+
+      if (page.sub) {
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillStyle = skin.sub; ctx.font = `600 25px ${FONT_SANS}`;
+        ctx.fillText(page.sub, safeLeft, curY + 14, safeW);
+        curY += 48;
+      }
+
+      const photoH = Math.max(360, safeBottom - curY - 12);
+      drawPhotoBox(ctx, imgObj, page, pageIdx, safeLeft, curY, safeW, photoH, 22, skin);
+
+      // Only draw optional non-native price tag if user explicitly disabled Native Mode
+      if (!state.nativeMode) {
+        fillRound(ctx, safeLeft + safeW - 230, curY + photoH - 76, 210, 56, 14, "#FF3B30");
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#FFFFFF"; ctx.font = `800 26px ${FONT_SANS}`;
+        ctx.fillText(`${state.productName} ¥${state.promoPrice}`, safeLeft + safeW - 125, curY + photoH - 48, 194);
+      }
+    }
+
+    // Subtle page counter top right
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillStyle = skin.sub; ctx.font = `600 22px ${FONT_MONO}`;
+    ctx.fillText(`${pageIdx + 1}/4`, W - 56, 92);
+
+    const pat = ctx.createPattern(grainCanvas, "repeat");
+    ctx.save(); ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); ctx.restore();
+
+    if (withOverlay) drawDouyinOverlay(ctx, W, H);
+  }
+
+  // ==================== COMPLIANCE CHECKER ====================
+
+  function checkCompliance() {
+    const allTexts = [
+      state.dyCaption,
+      ...state.pages.map(p => `${p.tag} ${p.title} ${p.sub}`)
+    ].join(" ");
+
+    const hitExtreme = EXTREME_WORDS.filter(w => allTexts.includes(w));
+    const hitHardSell = state.nativeMode ? HARDSELL_WORDS.filter(w => allTexts.includes(w)) : [];
+    const hitMystic = MYSTIC_WORDS.filter(w => allTexts.includes(w));
+
+    const warnBanner = document.getElementById("warnBanner");
+    const okBanner = document.getElementById("okBanner");
+    const msgs = [];
+
+    if (hitHardSell.length) msgs.push(`🚫 <b>硬广推销词（自然流易限流）：</b>${hitHardSell.join("、")} —— 建议删掉，直接聊使用感受即可`);
+    if (hitExtreme.length) msgs.push(`⚠️ <b>广告法极限词（易违规）：</b>${hitExtreme.join("、")} —— 建议换成“超喜欢 / 挺实用 / 很耐看”`);
+    if (hitMystic.length) msgs.push(`🔮 <b>星座迷信高危词（易封控）：</b>${hitMystic.join("、")} —— 星座号只聊性格喜好，别写改运招财`);
+
+    if (msgs.length > 0) {
+      warnBanner.innerHTML = msgs.join("<br>");
+      warnBanner.classList.add("show");
+      okBanner.style.display = "none";
+    } else {
+      warnBanner.classList.remove("show");
+      okBanner.style.display = "block";
+    }
+  }
+
+  // ==================== UI BINDINGS ====================
+
+  const mainCanvas = document.getElementById("canvas");
+  const presetGrid = document.getElementById("presetGrid");
+  const pageTabs = document.getElementById("pageTabs");
+  const skinGrid = document.getElementById("skinGrid");
+  const miniThumbs = document.getElementById("miniThumbs");
+
+  const nativeModeChk = document.getElementById("nativeModeChk");
+  const promoPriceBox = document.getElementById("promoPriceBox");
+  const prodNameInput = document.getElementById("prodNameInput");
+  const promoPriceInput = document.getElementById("promoPriceInput");
+
+  const pTagInput = document.getElementById("pTagInput");
+  const pSubInput = document.getElementById("pSubInput");
+  const pTitleInput = document.getElementById("pTitleInput");
+  const fontSizeSlider = document.getElementById("fontSizeSlider");
+  const fontSizeVal = document.getElementById("fontSizeVal");
+  const layoutModeSelect = document.getElementById("layoutModeSelect");
+  const imgScaleSlider = document.getElementById("imgScaleSlider");
+  const imgXSlider = document.getElementById("imgXSlider");
+  const imgYSlider = document.getElementById("imgYSlider");
+  const imgAdjustRow = document.getElementById("imgAdjustRow");
+  const dyCaptionInput = document.getElementById("dyCaptionInput");
+  const overlayChk = document.getElementById("overlayChk");
+  const ratioSelect = document.getElementById("ratioSelect");
+  const pageRoleHint = document.getElementById("pageRoleHint");
+  const upPageNum = document.getElementById("upPageNum");
+
+  const PAGE_SLOTS = [
+    { name: "P1 首图", sub: "氛围主图" },
+    { name: "P2 细节", sub: "质感特写" },
+    { name: "P3 场景", sub: "真实使用" },
+    { name: "P4 碎念", sub: "日常合拍" }
+  ];
+
+  function renderAllCanvases() {
+    renderPage(state.activePage, mainCanvas, state.showOverlay);
+    miniThumbs.querySelectorAll("canvas").forEach((tc, idx) => renderPage(idx, tc, false));
+    checkCompliance();
+  }
+
+  function refreshUI() {
+    presetGrid.innerHTML = "";
+    PRESETS.forEach(pr => {
+      const b = document.createElement("button");
+      b.className = "preset-btn" + (state.presetId === pr.id ? " active" : "");
+      b.innerHTML = `${pr.title}<small>${pr.desc}</small>`;
+      b.onclick = () => {
+        state.presetId = pr.id;
+        state.skin = pr.skin;
+        state.productName = pr.productName;
+        state.promoPrice = pr.promoPrice;
+        state.dyCaption = pr.captionSeed;
+        state.commentSeed = pr.commentSeed;
+        state.pages = deepClone(pr.pages).map(pg => ({ ...pg, imgScale: 1, imgX: 0, imgY: 0 }));
+        saveState(); refreshUI();
+      };
+      presetGrid.appendChild(b);
+    });
+
+    pageTabs.innerHTML = "";
+    PAGE_SLOTS.forEach((sl, idx) => {
+      const b = document.createElement("button");
+      b.className = "page-tab" + (state.activePage === idx ? " active" : "");
+      const hasImg = pageImages[idx] ? "📷" : "○";
+      b.innerHTML = `${sl.name} ${hasImg}<small>${sl.sub}</small>`;
+      b.onclick = () => { state.activePage = idx; saveState(); refreshUI(); };
+      pageTabs.appendChild(b);
+    });
+
+    skinGrid.innerHTML = "";
+    SKINS.forEach(sk => {
+      const b = document.createElement("button");
+      b.className = "skin-btn" + (state.skin === sk.id ? " active" : "");
+      b.innerHTML = `<span class="swatch" style="background:${sk.dot}"></span><span>${sk.name}</span>`;
+      b.onclick = () => { state.skin = sk.id; saveState(); refreshUI(); };
+      skinGrid.appendChild(b);
+    });
+
+    if (miniThumbs.children.length === 0) {
+      PAGE_SLOTS.forEach((_, idx) => {
+        const div = document.createElement("div");
+        div.className = "thumb-item";
+        div.innerHTML = `<canvas></canvas><span class="thumb-badge">P${idx + 1}</span>`;
+        div.onclick = () => { state.activePage = idx; saveState(); refreshUI(); };
+        miniThumbs.appendChild(div);
+      });
+    }
+    Array.from(miniThumbs.children).forEach((el, idx) => el.classList.toggle("active", idx === state.activePage));
+
+    nativeModeChk.checked = state.nativeMode;
+    promoPriceBox.style.display = state.nativeMode ? "none" : "block";
+    prodNameInput.value = state.productName;
+    promoPriceInput.value = state.promoPrice;
+
+    const pg = state.pages[state.activePage];
+    pageRoleHint.textContent = pg.roleHint || PAGE_SLOTS[state.activePage].sub;
+    upPageNum.textContent = String(state.activePage + 1);
+    pTagInput.value = pg.tag || "";
+    pSubInput.value = pg.sub || "";
+    pTitleInput.value = pg.title || "";
+    fontSizeSlider.value = pg.fontSize || 46;
+    fontSizeVal.textContent = (pg.fontSize || 46) + "px";
+    layoutModeSelect.value = pg.layoutMode || "top_text";
+    imgScaleSlider.value = pg.imgScale || 1;
+    imgXSlider.value = pg.imgX || 0;
+    imgYSlider.value = pg.imgY || 0;
+    imgAdjustRow.style.opacity = pageImages[state.activePage] ? "1" : "0.4";
+
+    dyCaptionInput.value = state.dyCaption || "";
+    overlayChk.checked = state.showOverlay;
+    ratioSelect.value = state.ratio;
+
+    renderAllCanvases();
+  }
+
+  nativeModeChk.onchange = () => { state.nativeMode = nativeModeChk.checked; saveState(); refreshUI(); };
+  prodNameInput.oninput = () => { state.productName = prodNameInput.value; saveState(); renderAllCanvases(); };
+  promoPriceInput.oninput = () => { state.promoPrice = promoPriceInput.value; saveState(); renderAllCanvases(); };
+
+  pTagInput.oninput = () => { state.pages[state.activePage].tag = pTagInput.value; saveState(); renderAllCanvases(); };
+  pSubInput.oninput = () => { state.pages[state.activePage].sub = pSubInput.value; saveState(); renderAllCanvases(); };
+  pTitleInput.oninput = () => { state.pages[state.activePage].title = pTitleInput.value; saveState(); renderAllCanvases(); };
+  fontSizeSlider.oninput = () => {
+    const v = parseInt(fontSizeSlider.value, 10);
+    state.pages[state.activePage].fontSize = v;
+    fontSizeVal.textContent = v + "px";
+    saveState(); renderAllCanvases();
+  };
+  layoutModeSelect.onchange = () => { state.pages[state.activePage].layoutMode = layoutModeSelect.value; saveState(); renderAllCanvases(); };
+  imgScaleSlider.oninput = () => { state.pages[state.activePage].imgScale = parseFloat(imgScaleSlider.value); saveState(); renderAllCanvases(); };
+  imgXSlider.oninput = () => { state.pages[state.activePage].imgX = parseInt(imgXSlider.value, 10); saveState(); renderAllCanvases(); };
+  imgYSlider.oninput = () => { state.pages[state.activePage].imgY = parseInt(imgYSlider.value, 10); saveState(); renderAllCanvases(); };
+
+  overlayChk.onchange = () => { state.showOverlay = overlayChk.checked; saveState(); renderAllCanvases(); };
+  ratioSelect.onchange = () => { state.ratio = ratioSelect.value; saveState(); renderAllCanvases(); };
+  dyCaptionInput.oninput = () => { state.dyCaption = dyCaptionInput.value; saveState(); checkCompliance(); };
+
+  document.getElementById("imgFileInput").onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        pageImages[state.activePage] = img;
+        state.pages[state.activePage].imgScale = 1;
+        state.pages[state.activePage].imgX = 0;
+        state.pages[state.activePage].imgY = 0;
+        saveState(); refreshUI();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  document.getElementById("clearImgBtn").onclick = () => { pageImages[state.activePage] = null; refreshUI(); };
+  document.getElementById("genCopyBtn").onclick = () => {
+    const pr = PRESETS.find(x => x.id === state.presetId) || PRESETS[0];
+    state.dyCaption = pr.captionSeed;
+    dyCaptionInput.value = state.dyCaption;
+    saveState(); checkCompliance();
+  };
+
+  function copyText(txt, msg) {
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    const toast = document.getElementById("copyToast");
+    toast.textContent = msg;
+    setTimeout(() => toast.textContent = "", 2400);
+  }
+  document.getElementById("copyCaptionBtn").onclick = () => copyText(dyCaptionInput.value, "✅ 已复制纯分享文案！");
+  document.getElementById("copyCommentBtn").onclick = () => copyText(state.commentSeed || "用了几天觉得挺顺手的～", "✅ 已复制自然互动评论！");
+
+  function exportSlideDataUrl(idx) {
+    const off = document.createElement("canvas");
+    renderPage(idx, off, false);
+    return off.toDataURL("image/png");
+  }
+
+  document.getElementById("downloadCurrentBtn").onclick = () => {
+    const a = document.createElement("a");
+    a.download = `抖音原生晒物_P${state.activePage + 1}.png`;
+    a.href = exportSlideDataUrl(state.activePage);
+    a.click();
+  };
+
+  document.getElementById("downloadAllBtn").onclick = () => {
+    [0, 1, 2, 3].forEach((idx, order) => {
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.download = `抖音原生晒物_P${idx + 1}.png`;
+        a.href = exportSlideDataUrl(idx);
+        a.click();
+      }, order * 350);
+    });
+  };
+
+  const saveModal = document.getElementById("saveModal");
+  const modalGallery = document.getElementById("modalGallery");
+  document.getElementById("exportAllModalBtn").onclick = () => {
+    modalGallery.innerHTML = "";
+    [0, 1, 2, 3].forEach(idx => {
+      const card = document.createElement("div");
+      card.className = "modal-card";
+      const img = document.createElement("img");
+      img.src = exportSlideDataUrl(idx);
+      const sp = document.createElement("span");
+      sp.textContent = `P${idx + 1} · ${PAGE_SLOTS[idx].sub}（长按保存）`;
+      card.appendChild(sp);
+      card.appendChild(img);
+      modalGallery.appendChild(card);
+    });
+    saveModal.classList.add("show");
+  };
+  document.getElementById("closeModalBtn").onclick = () => saveModal.classList.remove("show");
+
+  refreshUI();
+})();
+</script>
+</body>
+</html>
