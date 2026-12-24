@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>打工人零拍摄 · 抖音10秒出片工坊</title>
+  <style>
+    :root {
+      --bg: #0c0e16;
+      --panel: #151927;
+      --panel-2: #1c2235;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f5ff;
+      --muted: #929bb8;
+      --accent: #ff3864;
+      --cyan: #08d9d6;
+      --gold: #ffbe0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255, 56, 100, 0.18), transparent 34%),
+        radial-gradient(circle at 88% 82%, rgba(8, 217, 214, 0.16), transparent 36%),
+        var(--bg);
+      color: var(--text);
+      padding: 18px 16px 40px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .brand h1 {
+      font-size: 21px;
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #fff, #ffd4e0, #b8fffd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: #fff; border-color: rgba(255,255,255,0.25); }
+    .tab-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #ff6b6b);
+      border-color: transparent;
+      box-shadow: 0 6px 20px rgba(255, 56, 100, 0.35);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .workspace { grid-template-columns: 1fr; }
+      .stage-wrap { order: -1; }
+    }
+
+    /* Control Panel */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-section h3 {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 11px 13px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus, input[type="text"]:focus, select:focus {
+      border-color: var(--cyan);
+    }
+    textarea { min-height: 92px; resize: vertical; line-height: 1.6; }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .mini-pill {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: #d6dcf5;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .mini-pill:hover { background: rgba(255,255,255,0.12); }
+    .mini-pill.active {
+      border-color: var(--cyan);
+      color: #c2ffff;
+      background: rgba(8, 217, 214, 0.16);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary, .btn-secondary {
+      border: none;
+      border-radius: 14px;
+      padding: 13px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.2s, background 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      flex: 1 1 170px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #ff7b54);
+      box-shadow: 0 8px 22px rgba(255, 56, 100, 0.35);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(255,56,100,.48); }
+    .btn-secondary {
+      flex: 1 1 130px;
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.14); }
+
+    .caption-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px dashed rgba(255,255,255,0.18);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #dce2f9;
+      white-space: pre-wrap;
+    }
+
+    /* 9:16 Stage */
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .stage-tip {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .phone-frame {
+      width: 342px;
+      height: 608px; /* exact 9:16 */
+      border-radius: 26px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.16);
+      background: #0d101c;
+      user-select: none;
+    }
+
+    .mode-view { display: none; width: 100%; height: 100%; }
+    .mode-view.active { display: flex; }
+
+    /* Mode 1 canvas preview */
+    #cardCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Mode 2: 截图盲盒 */
+    .blindbox-stage {
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 24px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(255,56,100,0.34), transparent 52%),
+        radial-gradient(circle at 50% 80%, rgba(8,217,214,0.28), transparent 55%),
+        #0a0c16;
+      position: relative;
+    }
+    .bb-badge {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--gold);
+      border: 1px solid rgba(255, 190, 11, 0.45);
+      background: rgba(255, 190, 11, 0.12);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .bb-title {
+      font-size: 27px;
+      line-height: 1.32;
+      font-weight: 900;
+      margin-bottom: 10px;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .bb-sub {
+      font-size: 14px;
+      color: rgba(255,255,255,0.72);
+      margin-bottom: 28px;
+    }
+    .bb-card {
+      width: 100%;
+      min-height: 196px;
+      border-radius: 26px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+      border: 2px solid rgba(255,255,255,0.26);
+      box-shadow: 0 0 44px rgba(255, 56, 100, 0.25), inset 0 1px 0 rgba(255,255,255,0.35);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+      position: relative;
+    }
+    .bb-card.pulse {
+      animation: bbGlow 1.3s ease-in-out infinite alternate;
+    }
+    @keyframes bbGlow {
+      from { box-shadow: 0 0 26px rgba(255, 56, 100, 0.35), 0 0 0 1px rgba(255,56,100,0.4); }
+      to   { box-shadow: 0 0 48px rgba(8, 217, 214, 0.55), 0 0 0 2px rgba(8,217,214,0.65); }
+    }
+    .bb-emoji {
+      font-size: 46px;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+    .bb-result {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.3;
+      color: #fff;
+      text-shadow: 0 2px 14px rgba(0,0,0,0.45);
+    }
+    .bb-foot {
+      position: absolute;
+      bottom: 34px;
+      font-size: 13px;
+      color: rgba(255,255,255,0.68);
+      letter-spacing: 0.5px;
+    }
+
+    /* Mode 3: 5秒找不同 */
+    .find-stage {
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 20px 30px;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,190,11,0.16), transparent 45%),
+        radial-gradient(circle at 80% 90%, rgba(8,217,214,0.18), transparent 45%),
+        #111524;
+    }
+    .find-top { text-align: center; width: 100%; }
+    .find-top h2 {
+      font-size: 23px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+    .find-top p {
+      font-size: 13px;
+      color: #bfc8e6;
+      margin-bottom: 12px;
+    }
+    .timer-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #08d9d6, #ffbe0b, #ff3864);
+      transform-origin: left;
+    }
+    .timer-label {
+      margin-top: 6px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .find-grid {
+      width: 100%;
+      display: grid;
+      gap: 6px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      padding: 12px;
+    }
+    .find-cell {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.03);
+      color: #f4f6ff;
+      position: relative;
+      transition: transform 0.2s;
+    }
+    .find-cell.reveal::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 12px;
+      border: 3px solid #ff3864;
+      box-shadow: 0 0 18px rgba(255,56,100,0.85);
+      animation: ringPulse 0.7s ease-in-out infinite alternate;
+    }
+    .find-cell.reveal {
+      background: rgba(255, 56, 100, 0.24);
+      color: #fff;
+      transform: scale(1.12);
+      z-index: 2;
+    }
+    @keyframes ringPulse {
+      from { transform: scale(0.95); opacity: 0.85; }
+      to   { transform: scale(1.06); opacity: 1; }
+    }
+
+    .find-foot {
+      font-size: 13px;
+      color: rgba(255,255,255,0.72);
+      text-align: center;
+    }
+
+    /* Fullscreen record mode */
+    body.record-mode {
+      padding: 0;
+      background: #05060b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    body.record-mode .container { width: auto; }
+    body.record-mode .header,
+    body.record-mode .mode-tabs,
+    body.record-mode .panel,
+    body.record-mode .stage-tip {
+      display: none !important;
+    }
+    body.record-mode .workspace {
+      display: block;
+    }
+    body.record-mode .phone-frame {
+      height: min(94vh, 760px);
+      width: calc(min(94vh, 760px) * 9 / 16);
+      border-radius: 22px;
+      cursor: pointer;
+    }
+
+    .exit-rec {
+      display: none;
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(0,0,0,0.55);
+      color: rgba(255,255,255,0.8);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      z-index: 99;
+      backdrop-filter: blur(8px);
+    }
+    body.record-mode .exit-rec { display: inline-flex; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: rgba(15,19,34,0.95);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <button class="exit-rec" id="exitRecBtn">✕ 退出纯净录屏 (Esc)</button>
+
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <h1>🛋️ 打工人零拍摄 · 抖音10秒出片工坊</h1>
+        <p>不露脸、不开口、不下床 —— 点一下出高清图文，录8秒出高完播视频</p>
+      </div>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="tab-btn active" data-mode="card">🖼 嘴替金句图文（一键存图）</button>
+      <button class="tab-btn" data-mode="blindbox">🎁 截图盲盒（高评论）</button>
+      <button class="tab-btn" data-mode="find">👀 5秒找不同（高完播）</button>
+    </div>
+
+    <div class="workspace">
+      <!-- 左侧操作区 -->
+      <div class="panel">
+        <!-- Mode 1 Controls -->
+        <div id="ctrl-card" class="mode-ctrl">
+          <div class="panel-section">
+            <h3>选择爆款模板风格</h3>
+            <div class="pill-row" id="cardThemes"></div>
+          </div>
+          <div class="panel-section" style="margin-top:14px;">
+            <h3>小标题 / 标签</h3>
+            <input type="text" id="cardTag" value="打工人清醒日记" />
+          </div>
+          <div class="panel-section" style="margin-top:14px;">
+            <h3>正文文案（支持换行，想吐槽啥写啥）</h3>
+            <textarea id="cardText"></textarea>
+          </div>
+          <div class="panel-section" style="margin-top:14px;">
+            <h3>底部署名（可留你的抖音号或留空）</h3>
+            <input type="text" id="cardAuthor" value="@准点下班研究所" />
+          </div>
+          <div class="btn-group" style="margin-top:16px;">
+            <button class="btn-secondary" id="shuffleQuoteBtn">🎲 随机换一句嘴替</button>
+            <button class="btn-primary" id="downloadPngBtn">⬇️ 下载 1080×1920 高清图</button>
+          </div>
+        </div>
+
+        <!-- Mode 2 Controls -->
+        <div id="ctrl-blindbox" class="mode-ctrl hidden">
+          <div class="panel-section">
+            <h3>盲盒预设主题（一键套用）</h3>
+            <div class="pill-row" id="bbPresets"></div>
+          </div>
+          <div class="panel-section" style="margin-top:14px;">
+            <h3>顶部标题</h3>
+            <input type="text" id="bbTitleInput" />
+          </div>
+          <div class="panel-section" style="margin-top:14px;">
+            <h3>盲盒结果池（一行一个，可自己增删）</h3>
+            <textarea id="bbItemsInput" style="min-height:135px;"></textarea>
+          </div>
+          <div class="row-2" style="margin-top:12px;">
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">滚动速度</h3>
+              <select id="bbSpeed">
+                <option value="65">⚡ 超快（更难截，刺激）</option>
+                <option value="95" selected>🎯 适中（最适合截图）</option>
+                <option value="150">🐢 慢速（看清楚再截）</option>
+              </select>
+            </div>
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">运行状态</h3>
+              <button class="btn-secondary" id="bbToggleBtn" style="width:100%;padding:10px;">⏸ 暂停测试</button>
+            </div>
+          </div>
+          <div class="btn-group" style="margin-top:16px;">
+            <button class="btn-primary" id="recBtnBB">🎬 全屏纯净录屏（录8秒就发）</button>
+          </div>
+        </div>
+
+        <!-- Mode 3 Controls -->
+        <div id="ctrl-find" class="mode-ctrl hidden">
+          <div class="panel-section">
+            <h3>字形/图标题库（一键换题）</h3>
+            <div class="pill-row" id="findPresets"></div>
+          </div>
+          <div class="row-2" style="margin-top:14px;">
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">正常字符</h3>
+              <input type="text" id="findMain" value="摸" maxlength="2" />
+            </div>
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">藏起来的那个</h3>
+              <input type="text" id="findOdd" value="模" maxlength="2" />
+            </div>
+          </div>
+          <div class="row-2" style="margin-top:12px;">
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">难度网格</h3>
+              <select id="findSize">
+                <option value="5x6">简单 5×6</option>
+                <option value="6x7" selected>中等 6×7（推荐）</option>
+                <option value="7x8">地狱 7×8（评论区吵疯）</option>
+              </select>
+            </div>
+            <div>
+              <h3 style="font-size:12px;color:var(--muted);margin-bottom:6px;">倒计时秒数</h3>
+              <select id="findSecs">
+                <option value="5" selected>5 秒</option>
+                <option value="7">7 秒</option>
+                <option value="10">10 秒</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-group" style="margin-top:16px;">
+            <button class="btn-secondary" id="regenFindBtn">🔄 随机换位置并重播</button>
+            <button class="btn-primary" id="recBtnFind">🎬 全屏纯净录屏（自动倒计时）</button>
+          </div>
+        </div>
+
+        <!-- 通用配套文案 -->
+        <div class="panel-section" style="border-top:1px solid var(--border);padding-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">📋 配套发布文案 & 话题（直接复制）</h3>
+            <button class="mini-pill" id="copyCaptionBtn">一键复制</button>
+          </div>
+          <div class="caption-box" id="captionBox"></div>
+        </div>
+      </div>
+
+      <!-- 右侧 9:16 预览舞台 -->
+      <div class="stage-wrap">
+        <div class="phone-frame" id="phoneFrame">
+          <!-- Mode 1 -->
+          <div class="mode-view active" id="view-card">
+            <canvas id="cardCanvas" width="1080" height="1920"></canvas>
+          </div>
+
+          <!-- Mode 2 -->
+          <div class="mode-view blindbox-stage" id="view-blindbox">
+            <div class="bb-badge">SCREENSHOT CHALLENGE</div>
+            <div class="bb-title" id="bbTitleView">截图看看你\n这周几点下班？</div>
+            <div class="bb-sub">👇 默数3秒 · 截图发评论区对答案</div>
+            <div class="bb-card pulse">
+              <div class="bb-emoji" id="bbEmojiView">🎁</div>
+              <div class="bb-result" id="bbResultView">准点开溜</div>
+            </div>
+            <div class="bb-foot">截到什么就打在评论区 · 不许重来 👀</div>
+          </div>
+
+          <!-- Mode 3 -->
+          <div class="mode-view find-stage" id="view-find">
+            <div class="find-top">
+              <h2 id="findHeadline">限你 5 秒找出那个「模」</h2>
+              <p>据说只有 5% 的打工人能一眼看出来 👀</p>
+              <div class="timer-track">
+                <div class="timer-fill" id="timerFill"></div>
+              </div>
+              <div class="timer-label" id="timerLabel">倒计时 5.0s</div>
+            </div>
+            <div class="find-grid" id="findGrid"></div>
+            <div class="find-foot" id="findFoot">找到的把坐标打在评论区（第几行第几个）</div>
+          </div>
+        </div>
+        <div class="stage-tip" id="stageTip">真实 9:16 抖音竖屏比例 · 点击“下载高清图”直接导出无水印原图</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============== 数据库 ==============
+    const QUOTES = [
+      "以前总觉得上班是为了赚钱，\n后来发现，\n上班是为了让我\n在周六那天显得格外自由。",
+      "别人问我今天状态怎么样，\n我说：灵魂已经下班了，\n肉体还在走报销流程。",
+      "发工资那天我觉得自己是富豪，\n还完房租那天我悟了：\n我只是金钱的一个中转站。",
+      "不要在晚上十点以后\n思考人生和辞职。\n那会儿不是你觉醒了，\n是你饿了或者困了。",
+      "成年人最顶级的自律，\n不是每天早上五点起床，\n而是在听到那句\n“在吗，有个小需求”时，\n依然没有拉黑对方。",
+      "只要我没有预期，\n周一就伤害不到我。\n—— 来自一个已经\n把工位当出租屋的人。",
+      "有时候觉得自己挺没用的，\n但一想到老板还指望我\n把这坨烂需求圆过去，\n突然觉得自己肩负重任。",
+      "上班的本质就是：\n用我最不想起床的早上，\n去换我最想买却\n舍不得买的那点周末。"
+    ];
+
+    const CARD_THEMES = [
+      { id: "memo",   name: "📱 备忘录风", bg1: "#fbfaf6", bg2: "#f3f1e9", text: "#1f1f1f", sub: "#8c8678", accent: "#e8a509", border: "#e2dfd4" },
+      { id: "black",  name: "🖤 黑金清醒", bg1: "#111216", bg2: "#1c1a16", text: "#f7eed6", sub: "#a69772", accent: "#f3c65f", border: "#3d3421" },
+      { id: "neon",   name: "🌃 午夜霓虹", bg1: "#0e1024", bg2: "#211033", text: "#f6f8ff", sub: "#9ea9d8", accent: "#08d9d6", border: "#4f3a88" },
+      { id: "mint",   name: "🍵 护眼薄荷", bg1: "#ebf7f2", bg2: "#d8efe6", text: "#15322b", sub: "#538073", accent: "#0ea371", border: "#a8d9c6" },
+      { id: "sunset", name: "🌅 晚霞治愈", bg1: "#2d142c", bg2: "#6b2737", text: "#fff4ec", sub: "#f2c1a9", accent: "#ffb74d", border: "#a95062" }
+    ];
+
+    const BB_PRESETS = [
+      {
+        label: "本周下班运",
+        title: "截图看看你\n这周几点下班？",
+        items: ["🏃 准点开溜！没人拦你", "🧋 老板请奶茶早放半小时", "😮‍💨 拖堂15分钟极限赶地铁", "🌙 加班到月亮都看困了", "🎉 突然调休，爽飞了", "💻 改完第8版说用第1版", "🛌 摸鱼成功，白拿一天薪"]
+      },
+      {
+        label: "今年搞钱运",
+        title: "截图测测你\n靠什么意外暴富？",
+        items: ["💰 副业突然爆单了", "📈 年终奖超预期翻倍", "🧧 长辈突然发大红包", "🎰 随手抽奖喜提大奖", "🤝 遇到贵人带飞升职", "🍵 靠稳健存钱变成小富婆", "🤫 闷声发财，不准告诉同事"]
+      },
+      {
+        label: "今晚吃什么",
+        title: "下班别纠结了！\n截图决定今晚吃啥",
+        items: ["🍜 冒热气的螺蛳粉", "🍢 楼下烧烤配冰阔落", "🥘 麻辣香锅狠狠加菜", "🍔 肥宅汉堡薯条套餐", "🥟 皮薄馅大的手工饺子", "🍲 一人食番茄小火锅", "🥗 清爽一点（骗鬼呢）"]
+      },
+      {
+        label: "老板心理活动",
+        title: "截图偷听\n老板心里怎么看你",
+        items: ["👀 这人摸鱼技术真不错", "🌟 靠谱！下波涨薪考虑他", "🤔 咋天天到点就消失？", "😅 别提离职，离了你真乱", "☕ 明天开会让他先讲两句", "💯 情绪稳定，堪称定海神针"]
+      }
+    ];
+
+    const FIND_PRESETS = [
+      { main: "摸", odd: "模" },
+      { main: "班", odd: "斑" },
+      { main: "大", odd: "太" },
+      { main: "日", odd: "曰" },
+      { main: "己", odd: "已" },
+      { main: "兔", odd: "免" },
+      { main: "😎", odd: "🤓" },
+      { main: "😺", odd: "😸" }
+    ];
+
+    // ============== 状态 ==============
+    let currentMode = "card";
+    let currentTheme = CARD_THEMES[0];
+    let bbTimer = null;
+    let bbRunning = true;
+    let bbIndex = 0;
+    let findRaf = null;
+    let findEndTime = 0;
+    let findOddIdx = 0;
+
+    // ============== 工具函数 ==============
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast("✅ 文案已复制，去抖音粘贴就行")).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("✅ 文案已复制，去抖音粘贴就行"); }
+      catch { showToast("请手动选中复制"); }
+      document.body.removeChild(ta);
+    }
+
+    function updateCaption() {
+      const box = document.getElementById("captionBox");
+      if (currentMode === "card") {
+        box.textContent = `今日份打工人嘴替上线，戳中你的话点个赞存着发朋友圈。\n\n你今天上班心情打几分？评论区报个到👇\n#打工人 #上班族日常 #人间清醒 #共鸣语录 #精神状态遥遥领先`;
+      } else if (currentMode === "blindbox") {
+        const title = document.getElementById("bbTitleInput").value.replace(/\n/g, " ");
+        box.textContent = `${title} 不许作弊，截到第一张是什么就发到评论区，看看谁最欧！\n\n#截图测试 #今日运势 #打工人摸鱼 #互动挑战 #随机盲盒`;
+      } else {
+        const main = document.getElementById("findMain").value || "摸";
+        const odd = document.getElementById("findOdd").value || "模";
+        const secs = document.getElementById("findSecs").value;
+        box.textContent = `限你${secs}秒在一堆「${main}」里找出那个「${odd}」！\n我第2秒就看到了，你在第几秒？坐标打评论区别剧透答案👀\n\n#眼力测试 #找不同 #强迫症挑战 #上班摸鱼小游戏 #考眼力`;
+      }
+    }
+
+    // ============== 模式切换 ==============
+    function switchMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      document.querySelectorAll(".mode-ctrl").forEach(el => el.classList.add("hidden"));
+      document.getElementById(`ctrl-${mode}`).classList.remove("hidden");
+      document.querySelectorAll(".mode-view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${mode}`).classList.add("active");
+
+      const tip = document.getElementById("stageTip");
+      if (mode === "card") {
+        tip.textContent = "真实 9:16 抖音竖屏比例 · 点击“下载高清图”直接导出 1080×1920 无水印原图";
+        drawCardCanvas();
+        stopFindTimer();
+      } else if (mode === "blindbox") {
+        tip.textContent = "点“全屏纯净录屏”，用手机/电脑录 8 秒配首热歌即可发布！";
+        startBlindbox();
+        stopFindTimer();
+      } else {
+        tip.textContent = "点“全屏纯净录屏”后会自动重播倒计时并红圈揭晓答案，录8秒直接发！";
+        buildFindGrid();
+      }
+      updateCaption();
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => switchMode(b.dataset.mode));
+
+    // ============== MODE 1: 1080×1920 高清卡片 ==============
+    const cardCanvas = document.getElementById("cardCanvas");
+    const ctx = cardCanvas.getContext("2d");
+
+    const cardThemesEl = document.getElementById("cardThemes");
+    CARD_THEMES.forEach((t, i) => {
+      const btn = document.createElement("button");
+      btn.className = "mini-pill" + (i === 0 ? " active" : "");
+      btn.textContent = t.name;
+      btn.onclick = () => {
+        currentTheme = t;
+        cardThemesEl.querySelectorAll(".mini-pill").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        drawCardCanvas();
+      };
+      cardThemesEl.appendChild(btn);
+    });
+
+    document.getElementById("cardText").value = QUOTES[0];
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function wrapChineseText(c, text, maxWidth) {
+      const paragraphs = text.split("\n");
+      const lines = [];
+      for (const p of paragraphs) {
+        if (p.trim() === "") { lines.push(""); continue; }
+        let line = "";
+        for (const ch of p) {
+          const test = line + ch;
+          if (c.measureText(test).width > maxWidth && line !== "") {
+            lines.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+      }
+      return lines;
+    }
+
+    function drawCardCanvas() {
+      const W = 1080, H = 1920;
+      const t = currentTheme;
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, t.bg1);
+      grad.addColorStop(1, t.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle glow decoration
+      const rad = ctx.createRadialGradient(W * 0.8, H * 0.18, 40, W * 0.8, H * 0.18, 520);
+      rad.addColorStop(0, t.accent + "28");
+      rad.addColorStop(1, "transparent");
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Memo top chrome if memo theme
+      const padX = 110;
+      if (t.id === "memo") {
+        ctx.fillStyle = t.border;
+        ctx.fillRect(padX, 250, W - padX * 2, 2);
+        const now = new Date();
+        const dateStr = `${now.getMonth() + 1}月${now.getDate()}日  ·  备忘录`;
+        ctx.fillStyle = t.sub;
+        ctx.font = '600 34px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.textAlign = "left";
+        ctx.fillText(dateStr, padX, 215);
+
+        // mac/ios dots
+        ["#ff5f57", "#febc2e", "#28c840"].forEach((color, idx) => {
+          ctx.beginPath();
+          ctx.arc(W - padX - 80 + idx * 36, 204, 10, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        });
+      } else {
+        // Minimal frame card
+        roundRect(ctx, 72, 180, W - 144, H - 360, 48);
+        ctx.strokeStyle = t.border;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Tag pill
+      const tag = document.getElementById("cardTag").value.trim();
+      if (tag) {
+        ctx.font = '700 36px "PingFang SC","Microsoft YaHei",sans-serif';
+        const tw = ctx.measureText(tag).width + 64;
+        const tx = padX;
+        const ty = 430;
+        roundRect(ctx, tx, ty - 46, tw, 68, 34);
+        ctx.fillStyle = t.accent + "22";
+        ctx.fill();
+        ctx.fillStyle = t.accent;
+        ctx.textAlign = "left";
+        ctx.fillText(tag, tx + 32, ty + 1);
+      }
+
+      // Big quote mark
+      ctx.fillStyle = t.accent + "55";
+      ctx.font = '900 180px Georgia, serif';
+      ctx.textAlign = "left";
+      ctx.fillText("“", padX - 16, 670);
+
+      // Main text
+      const rawText = document.getElementById("cardText").value || "写点什么吧";
+      const maxWidth = W - padX * 2;
+      let fontSize = 68;
+      let lines = [];
+      while (fontSize >= 42) {
+        ctx.font = `700 ${fontSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
+        lines = wrapChineseText(ctx, rawText, maxWidth);
+        if (lines.length * fontSize * 1.62 <= 780) break;
+        fontSize -= 4;
+      }
+
+      const lineH = fontSize * 1.62;
+      const startY = Math.max(750, 960 - (lines.length * lineH) / 2);
+      ctx.fillStyle = t.text;
+      ctx.textAlign = "left";
+      lines.forEach((ln, i) => {
+        ctx.fillText(ln, padX, startY + i * lineH);
+      });
+
+      // Divider & footer
+      const author = document.getElementById("cardAuthor").value.trim();
+      ctx.fillStyle = t.accent;
+      ctx.fillRect(padX, H - 360, 120, 8);
+      if (author) {
+        ctx.fillStyle = t.sub;
+        ctx.font = '600 36px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillText(author, padX, H - 285);
+      }
+      ctx.textAlign = "right";
+      ctx.fillStyle = t.sub + "aa";
+      ctx.font = '500 30px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText("点赞收藏 · 下班不emo", W - padX, H - 285);
+    }
+
+    ["cardTag", "cardText", "cardAuthor"].forEach(id => {
+      document.getElementById(id).addEventListener("input", drawCardCanvas);
+    });
+
+    document.getElementById("shuffleQuoteBtn").onclick = () => {
+      const box = document.getElementById("cardText");
+      let next = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      while (next === box.value && QUOTES.length > 1) {
+        next = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      }
+      box.value = next;
+      drawCardCanvas();
+      showToast("✨ 已换一句新嘴替");
+    };
+
+    document.getElementById("downloadPngBtn").onclick = () => {
+      drawCardCanvas();
+      const link = document.createElement("a");
+      link.download = `douyin-card-${Date.now()}.png`;
+      link.href = cardCanvas.toDataURL("image/png");
+      link.click();
+      showToast("🎉 已导出 1080×1920 高清图！");
+    };
+
+    // ============== MODE 2: 截图盲盒 ==============
+    const bbPresetsEl = document.getElementById("bbPresets");
+    BB_PRESETS.forEach((p, i) => {
+      const btn = document.createElement("button");
+      btn.className = "mini-pill" + (i === 0 ? " active" : "");
+      btn.textContent = p.label;
+      btn.onclick = () => {
+        bbPresetsEl.querySelectorAll(".mini-pill").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("bbTitleInput").value = p.title;
+        document.getElementById("bbItemsInput").value = p.items.join("\n");
+        syncBlindboxTitle();
+        updateCaption();
+        startBlindbox();
+      };
+      bbPresetsEl.appendChild(btn);
+    });
+
+    document.getElementById("bbTitleInput").value = BB_PRESETS[0].title;
+    document.getElementById("bbItemsInput").value = BB_PRESETS[0].items.join("\n");
+
+    function syncBlindboxTitle() {
+      document.getElementById("bbTitleView").innerHTML =
+        (document.getElementById("bbTitleInput").value || "截图盲盒").replace(/\n/g, "<br>");
+    }
+    document.getElementById("bbTitleInput").addEventListener("input", () => { syncBlindboxTitle(); updateCaption(); });
+    document.getElementById("bbSpeed").addEventListener("change", () => { if (bbRunning && currentMode === "blindbox") startBlindbox(); });
+
+    function getBbItems() {
+      return document.getElementById("bbItemsInput").value
+        .split("\n").map(s => s.trim()).filter(Boolean);
+    }
+
+    function splitEmoji(str) {
+      const m = str.match(/^(\p{Extended_Pictographic}|\S{1,2})\s+(.*)$/u);
+      if (m) return { e: m[1], t: m[2] };
+      return { e: "✨", t: str };
+    }
+
+    function startBlindbox() {
+      clearInterval(bbTimer);
+      syncBlindboxTitle();
+      if (!bbRunning) return;
+      const speed = Number(document.getElementById("bbSpeed").value || 95);
+      bbTimer = setInterval(() => {
+        if (currentMode !== "blindbox") return;
+        const list = getBbItems();
+        if (!list.length) return;
+        bbIndex = (bbIndex + 1) % list.length;
+        const parts = splitEmoji(list[bbIndex]);
+        document.getElementById("bbEmojiView").textContent = parts.e;
+        document.getElementById("bbResultView").textContent = parts.t;
+      }, speed);
+    }
+
+    document.getElementById("bbToggleBtn").onclick = (e) => {
+      bbRunning = !bbRunning;
+      e.currentTarget.textContent = bbRunning ? "⏸ 暂停测试" : "▶ 继续滚动";
+      if (bbRunning) startBlindbox();
+      else clearInterval(bbTimer);
+    };
+
+    // ============== MODE 3: 5秒找不同 ==============
+    const findPresetsEl = document.getElementById("findPresets");
+    FIND_PRESETS.forEach((p, i) => {
+      const btn = document.createElement("button");
+      btn.className = "mini-pill" + (i === 0 ? " active" : "");
+      btn.textContent = `${p.main} / ${p.odd}`;
+      btn.onclick = () => {
+        findPresetsEl.querySelectorAll(".mini-pill").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("findMain").value = p.main;
+        document.getElementById("findOdd").value = p.odd;
+        updateCaption();
+        buildFindGrid();
+      };
+      findPresetsEl.appendChild(btn);
+    });
+
+    function stopFindTimer() {
+      if (findRaf) cancelAnimationFrame(findRaf);
+      findRaf = null;
+    }
+
+    function buildFindGrid() {
+      stopFindTimer();
+      const mainChar = document.getElementById("findMain").value || "摸";
+      const oddChar = document.getElementById("findOdd").value || "模";
+      const [cols, rows] = document.getElementById("findSize").value.split("x").map(Number);
+      const secs = Number(document.getElementById("findSecs").value || 5);
+      const total = cols * rows;
+      findOddIdx = Math.floor(Math.random() * total);
+
+      document.getElementById("findHeadline").textContent = `限你 ${secs} 秒找出那个「${oddChar}」`;
+      document.getElementById("findFoot").textContent = "找到的把坐标打在评论区（第几行第几个）";
+
+      const grid = document.getElementById("findGrid");
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      const fSize = cols === 5 ? 30 : cols === 6 ? 24 : 20;
+      grid.innerHTML = "";
+      for (let i = 0; i < total; i++) {
+        const cell = document.createElement("div");
+        cell.className = "find-cell";
+        cell.style.fontSize = fSize + "px";
+        cell.textContent = i === findOddIdx ? oddChar : mainChar;
+        grid.appendChild(cell);
+      }
+
+      const start = performance.now();
+      findEndTime = start + secs * 1000;
+      const fill = document.getElementById("timerFill");
+      const label = document.getElementById("timerLabel");
+
+      function tick(now) {
+        if (currentMode !== "find") return;
+        const remain = Math.max(0, findEndTime - now);
+        const pct = remain / (secs * 1000);
+        fill.style.transform = `scaleX(${pct})`;
+        if (remain > 0) {
+          label.textContent = `倒计时 ${(remain / 1000).toFixed(1)}s`;
+          findRaf = requestAnimationFrame(tick);
+        } else {
+          label.textContent = "⏰ 时间到！答案在这里 👇";
+          const row = Math.floor(findOddIdx / cols) + 1;
+          const col = (findOddIdx % cols) + 1;
+          grid.children[findOddIdx]?.classList.add("reveal");
+          document.getElementById("findFoot").textContent = `✅ 答案：第 ${row} 行 第 ${col} 列！你用了几秒？`;
+          findRaf = null;
+        }
+      }
+      findRaf = requestAnimationFrame(tick);
+    }
+
+    ["findMain", "findOdd"].forEach(id => document.getElementById(id).addEventListener("input", () => { updateCaption(); buildFindGrid(); }));
+    ["findSize", "findSecs"].forEach(id => document.getElementById(id).addEventListener("change", () => { updateCaption(); buildFindGrid(); }));
+    document.getElementById("regenFindBtn").onclick = buildFindGrid;
+
+    // ============== 全屏纯净录屏 ==============
+    function enterRecordMode() {
+      document.body.classList.add("record-mode");
+      if (currentMode === "blindbox") {
+        bbRunning = true;
+        startBlindbox();
+        showToast("已进入纯净录屏！录 8 秒即可（Esc 退出）");
+      } else if (currentMode === "find") {
+        buildFindGrid();
+        showToast("已重播倒计时！点击画面可重播（Esc 退出）");
+      }
+    }
+    function exitRecordMode() {
+      document.body.classList.remove("record-mode");
+    }
+
+    document.getElementById("recBtnBB").onclick = enterRecordMode;
+    document.getElementById("recBtnFind").onclick = enterRecordMode;
+    document.getElementById("exitRecBtn").onclick = exitRecordMode;
+    document.getElementById("phoneFrame").addEventListener("click", () => {
+      if (!document.body.classList.contains("record-mode")) return;
+      if (currentMode === "find") buildFindGrid();
+      if (currentMode === "blindbox") {
+        bbRunning = !bbRunning;
+        if (bbRunning) startBlindbox(); else clearInterval(bbTimer);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") exitRecordMode();
+      if (e.code === "Space" && document.body.classList.contains("record-mode") && currentMode === "find") {
+        e.preventDefault();
+        buildFindGrid();
+      }
+    });
+
+    document.getElementById("copyCaptionBtn").onclick = () => copyText(document.getElementById("captionBox").textContent);
+
+    // 初始化
+    drawCardCanvas();
+    updateCaption();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>抖音防摆烂 · 爆款选题老虎机</title>
+  <style>
+    :root {
+      --bg: #0b0d17;
+      --card: rgba(20, 24, 42, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f4f6ff;
+      --muted: #9aa3c7;
+      --pink: #ff2e63;
+      --cyan: #08d9d6;
+      --gold: #ffbe0b;
+      --violet: #9b5de5;
+      --reel-h: 118px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255, 46, 99, 0.22), transparent 36%),
+        radial-gradient(circle at 85% 15%, rgba(8, 217, 214, 0.20), transparent 34%),
+        radial-gradient(circle at 50% 85%, rgba(155, 93, 229, 0.18), transparent 40%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px 14px 48px;
+      overflow-x: hidden;
+    }
+
+    /* Confetti canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 900px;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.35s ease, max-width 0.35s ease;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--pink), var(--violet), var(--cyan));
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 0 22px rgba(255, 46, 99, 0.45);
+      user-select: none;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #fff, #c9f8ff, #ffd6e2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .chip-btn.active {
+      border-color: var(--cyan);
+      background: rgba(8, 217, 214, 0.18);
+      color: #c8ffff;
+      box-shadow: 0 0 14px rgba(8, 217, 214, 0.25);
+    }
+
+    /* Niche pills */
+    .niche-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 12px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .niche-bar::-webkit-scrollbar { display: none; }
+
+    .niche-pill {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: rgba(20, 24, 42, 0.72);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .niche-pill:hover { color: #fff; border-color: rgba(255,255,255,0.28); }
+    .niche-pill.active {
+      color: #fff;
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--pink), #ff6b6b);
+      box-shadow: 0 4px 16px rgba(255, 46, 99, 0.35);
+      font-weight: 600;
+    }
+
+    /* Main machine card */
+    .machine-card {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(18px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .machine-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 26px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255, 46, 99, 0.45), rgba(8, 217, 214, 0.25), rgba(255, 190, 11, 0.35));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .machine-card.shake {
+      animation: shake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-2px, 1px, 0); }
+      20%, 80% { transform: translate3d(3px, -2px, 0); }
+      30%, 50%, 70% { transform: translate3d(-5px, 2px, 0); }
+      40%, 60% { transform: translate3d(5px, -1px, 0); }
+    }
+
+    /* Record mode header */
+    .record-header {
+      display: none;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .record-header .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pink);
+      margin-right: 6px;
+      box-shadow: 0 0 10px var(--pink);
+      animation: blink 1.1s infinite;
+    }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .record-header h2 { font-size: 22px; margin-top: 4px; }
+    .record-header span { font-size: 12px; color: var(--muted); }
+
+    /* Status strip */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+
+    .rarity-badge {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+      background: rgba(255,255,255,0.12);
+      color: #e4e9ff;
+      transition: all 0.3s ease;
+    }
+    .rarity-N   { background: linear-gradient(135deg, #4b5563, #6b7280); color: #f3f4f6; }
+    .rarity-R   { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; box-shadow: 0 0 16px rgba(56,189,248,.4); }
+    .rarity-SR  { background: linear-gradient(135deg, #7c3aed, #c084fc); color: #fff; box-shadow: 0 0 20px rgba(192,132,252,.5); }
+    .rarity-SSR { background: linear-gradient(135deg, #f59e0b, #fde047); color: #1f1600; box-shadow: 0 0 24px rgba(253,224,71,.65); }
+    .rarity-UR  {
+      background: linear-gradient(135deg, #ff2e63, #ffbe0b, #08d9d6, #9b5de5);
+      background-size: 260% 260%;
+      color: #fff;
+      animation: holo 2.4s ease infinite;
+      box-shadow: 0 0 28px rgba(255, 46, 99, 0.65);
+    }
+    @keyframes holo {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .stats {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+    }
+    .stats strong { color: #fff; }
+
+    /* Slot grid */
+    .reels-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .reels-grid { grid-template-columns: 1fr; }
+      :root { --reel-h: 98px; }
+    }
+
+    .reel-box {
+      background: rgba(9, 12, 24, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .reel-box.locked {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(255, 190, 11, 0.22);
+    }
+
+    .reel-box.stopped-flash {
+      animation: popFlash 0.35s ease;
+    }
+    @keyframes popFlash {
+      0% { border-color: #fff; box-shadow: 0 0 26px rgba(8, 217, 214, 0.65); transform: scale(1.015); }
+      100% { border-color: rgba(255,255,255,0.1); transform: scale(1); }
+    }
+
+    .reel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+    .reel-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #dbe3ff;
+    }
+
+    .lock-btn {
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .lock-btn:hover { color: #fff; background: rgba(255,255,255,0.14); }
+    .lock-btn.locked {
+      background: rgba(255, 190, 11, 0.2);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .reel-window {
+      height: var(--reel-h);
+      overflow: hidden;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.45) 100%);
+      border: 1px solid rgba(255,255,255,0.06);
+      position: relative;
+    }
+
+    .reel-strip {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      will-change: transform;
+      transform: translateY(0%);
+    }
+
+    .reel-item {
+      height: 100%;
+      flex: 0 0 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px 14px;
+      font-size: 16px;
+      line-height: 1.42;
+      font-weight: 700;
+      color: #f8faff;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+
+    .spin-btn {
+      flex: 1 1 260px;
+      border: none;
+      border-radius: 16px;
+      padding: 16px 24px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--pink), #ff5c8a 45%, #ff9f1c);
+      box-shadow: 0 10px 28px rgba(255, 46, 99, 0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s;
+      position: relative;
+    }
+    .spin-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px rgba(255, 46, 99, 0.58), inset 0 1px 0 rgba(255,255,255,0.45);
+    }
+    .spin-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+    .spin-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .sub-btn {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(255,255,255,0.07);
+      cursor: pointer;
+      transition: all 0.18s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-btn:hover { background: rgba(255,255,255,0.14); transform: translateY(-1px); }
+    .sub-btn.fav-on {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(255, 190, 11, 0.15);
+    }
+
+    .hint-line {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Script card */
+    .script-card {
+      margin-top: 16px;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 22px;
+      padding: 18px 20px;
+      backdrop-filter: blur(14px);
+    }
+    .script-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .script-head h3 { font-size: 16px; display: flex; align-items: center; gap: 6px; }
+    .script-pre {
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.72;
+      color: #e6ebff;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    /* Saved drawer */
+    .saved-card {
+      margin-top: 16px;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 22px;
+      padding: 16px 20px;
+    }
+    .saved-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .saved-head h3 { font-size: 15px; color: #dbe3ff; }
+    .saved-list { display: flex; flex-direction: column; gap: 8px; }
+    .saved-item {
+      background: rgba(0,0,0,0.26);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .saved-item .mini-meta { color: var(--gold); font-weight: 700; margin-right: 6px; }
+    .saved-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 10px 0; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 19, 36, 0.95);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Record mode (9:16 vertical Douyin frame!) */
+    body.record-mode {
+      justify-content: center;
+      padding: 16px;
+    }
+    body.record-mode .app {
+      max-width: 410px;
+    }
+    body.record-mode .topbar,
+    body.record-mode .niche-bar,
+    body.record-mode .script-card,
+    body.record-mode .saved-card,
+    body.record-mode .hint-line,
+    body.record-mode .lock-btn,
+    body.record-mode .sub-btn {
+      display: none !important;
+    }
+    body.record-mode .record-header { display: block; }
+    body.record-mode .reels-grid { grid-template-columns: 1fr; gap: 10px; }
+    body.record-mode .machine-card {
+      padding: 20px 16px;
+      border-radius: 30px;
+      box-shadow: 0 0 60px rgba(255, 46, 99, 0.35), 0 0 90px rgba(8, 217, 214, 0.18);
+    }
+    body.record-mode .reel-window { height: 78px; }
+    body.record-mode .reel-item { font-size: 15px; }
+
+    .exit-record-btn {
+      display: none;
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 1001;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.45);
+      color: rgba(255,255,255,0.75);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    body.record-mode .exit-record-btn { display: inline-flex; align-items: center; gap: 4px; }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+  <button class="exit-record-btn" id="exitRecordBtn">✕ 退出录屏模式 (Esc)</button>
+
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-badge">🎰</div>
+        <div>
+          <h1>抖音爆款选题老虎机</h1>
+          <p>无聊救星 · 抽到就去拍，别跟算法客气</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="chip-btn active" id="soundBtn">🔊 音效开</button>
+        <button class="chip-btn" id="recordBtn">🎬 9:16录屏模式</button>
+      </div>
+    </div>
+
+    <div class="niche-bar" id="nicheBar"></div>
+
+    <div class="machine-card" id="machineCard">
+      <div class="record-header">
+        <div><span class="live-dot"></span><span>DOUYIN RANDOM CHALLENGE</span></div>
+        <h2>🎲 今天到底拍什么？</h2>
+      </div>
+
+      <div class="status-strip">
+        <span class="rarity-badge" id="rarityBadge">等待开奖...</span>
+        <div class="stats">
+          <span>已抽 <strong id="spinCount">0</strong> 次</span>
+          <span>今日爆款 <strong id="ssrCount">0</strong> 个</span>
+          <span>网感值 <strong id="scoreText">--</strong></span>
+        </div>
+      </div>
+
+      <div class="reels-grid" id="reelsGrid"></div>
+
+      <div class="controls">
+        <button class="spin-btn" id="spinBtn">⚡ 开摇！给我整点狠活</button>
+        <button class="sub-btn" id="favBtn" title="收藏这个选题">☆ 收藏</button>
+        <button class="sub-btn" id="copyQuickBtn" title="直接复制脚本">📋 复制脚本</button>
+      </div>
+      <div class="hint-line">小技巧：按 <b>空格键</b> 直接开摇 · 点每个框右上角 <b>锁住</b> 满意的词条 · 可直接切到 9:16 模式录屏发抖音</div>
+    </div>
+
+    <div class="script-card">
+      <div class="script-head">
+        <h3>📝 自动生成 · 15秒开拍分镜</h3>
+        <button class="chip-btn" id="copyScriptBtn">📋 一键复制</button>
+      </div>
+      <div class="script-pre" id="scriptPre">点一下上面的「开摇」，立刻给你拼一份能直接拿去拍的抖音脚本！</div>
+    </div>
+
+    <div class="saved-card">
+      <div class="saved-head">
+        <h3>⭐ 我的收藏选题 (<span id="savedCount">0</span>)</h3>
+        <button class="chip-btn" id="clearSavedBtn" style="font-size:12px;padding:4px 10px;">清空</button>
+      </div>
+      <div class="saved-list" id="savedList">
+        <div class="saved-empty">还没收藏过，抽到离谱又想拍的就点个☆吧</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============== 词库 (按赛道划分) ==============
+    const NICHES = {
+      chaos: { label: "🔮 全能整活脑洞", desc: "混搭大乱炖" },
+      funny: { label: "🤪 搞笑/日常", desc: "反差与抽象" },
+      food:  { label: "🍜 美食/探店", desc: "馋哭隔壁小孩" },
+      talk:  { label: "🧠 干货/口播", desc: "反常识认知" },
+      game:  { label: "🎮 游戏/宅家", desc: "沉浸与挑战" }
+    };
+
+    const POOL = {
+      hooks: {
+        common: [
+          "千万别滑走，接下来3秒可能会颠覆你的三观",
+          "挑战用最正经的新闻联播语气，说一件最离谱的事",
+          "我敢打赌，99%的人第一眼都会看错这个细节",
+          "本来只想随便试一下，结果直接给我干沉默了",
+          "刚发现一个离谱但巨有用的野路子，趁没删快看",
+          "如果我现在告诉你，你之前一直做反了呢？",
+          "别问，问就是刚刚被评论区架上火烤了",
+          "耗时3分钟，差点把自己送走的一次极限实测"
+        ],
+        food: [
+          "这口下去，我的减脂计划当场宣告破产",
+          "老板问我还要不要加料，我说你看着给，结果……",
+          "花了15块钱，在路边摊吃出了米其林的压迫感",
+          "挑战闭眼盲点菜单上最奇怪的一道菜"
+        ],
+        talk: [
+          "一个大多数人不敢说、但你早晚得懂的扎心真相",
+          "停！如果你还在用老办法，真的白忙活了",
+          "其实拉开差距的，根本不是你以为的努力，而是…",
+          "看完这15秒，能帮你省下至少三年的弯路"
+        ],
+        game: [
+          "这局要是输了，我当场把键帽扣下来数一遍",
+          "当你以为对面是个青铜，直到他掏出这个操作",
+          "挑战用最阴间的方式，打通关最正经的关卡",
+          "朋友说这把稳赢，三秒后语音频道彻底安静了"
+        ]
+      },
+      topics: {
+        funny: [
+          "用霸总台词点一份沙县小吃",
+          "一本正经地给家里的扫地机器人开年终总结会",
+          "测试在地铁/电梯里憋笑到底能坚持几秒",
+          "还原“我说马上到”和“我其实刚起床”的真实时间线",
+          "给昨天晚上的自己写一封严厉的投诉信",
+          "用纪录片解说方式拍自己找遥控器的全过程",
+          "挑战一天内只用“嗯、行、好、啊？”四个字回微信",
+          "盘点成年人崩溃只需要哪个极其微小的前摇动作"
+        ],
+        food: [
+          "把两样听起来完全不搭的零食放一起微波炉叮30秒",
+          "挑战用10块钱预算做出一顿“看起来很贵”的夜宵",
+          "沉浸式还原网上超火的懒人神仙拌面到底翻不翻车",
+          "只靠便利店现有的东西，调出一杯隐藏款神仙特饮",
+          "测一测小区门口评分最低但排队最长的小摊",
+          "用100%诚实不吹牛的方式评价今天这顿外卖",
+          "对比“自己瞎炖”和“照抄教程”到底差在哪一步"
+        ],
+        talk: [
+          "拆解一个让人一听就忍不住点赞的底层心理套路",
+          "为什么越想把事情一次做到完美，越容易拖延摆烂",
+          "普通人拍抖音前10条视频最容易踩的隐形大坑",
+          "3个一秒就能显得你情商很高的聊天反问句",
+          "教你用“反向思维”给平平无奇的生活加一层故事感",
+          "如何把一件枯燥小事，讲成大家追着看评论的爽文",
+          "戒掉内耗最狠的其实不是想开点，而是这个笨办法"
+        ],
+        game: [
+          "在绝境残血状态下，强行冷静指挥一波极限翻盘",
+          "挑战全程不讲一句废话，只用表情包跟队友沟通",
+          "测评游戏里最冷门但其实强到离谱的抽象套路",
+          "凌晨三点在家里录一期“静悄悄版”桌面好物/外设吐槽",
+          "把一次离谱的下饭操作慢放十倍，配上燃爆BGM",
+          "让完全不懂游戏的朋友，用语音遥控我打完一局"
+        ]
+      },
+      twists: {
+        common: [
+          "全程镜头死死怼脸，眼神必须保持三分不屑七分冷静",
+          "前半段像大片一样高级，后半段突然切回出租屋现实",
+          "背景音只允许用夸张的ASMR近麦收音或诡异气声",
+          "全程卡在鼓点上切换3个离谱机位（比如冰箱里/桌子底）",
+          "假装自己是2077年穿越回来做田野调查的外星研究员",
+          "必须加上右上角倒计时压力条，制造“马上来不及了”感",
+          "突然插入一段灵魂画手简笔画解释，越丑越加分",
+          "全程严格限制只说25个字，多余的字全用字幕疯狂吐槽",
+          "故意留一个极小的穿帮镜头在角落，等火眼金睛评论区抓"
+        ]
+      },
+      ctas: {
+        common: [
+          "结尾突然定格黑屏，丢下一句：“明天按点赞最高那条拍”",
+          "把选择权交给评论区：“你站左边还是右边？打在公屏上”",
+          "反向拉关注：“别点赞别收藏，我怕今晚爆了我兴奋得睡不着”",
+          "埋个悬念钩子：“至于后来发生了什么……看我置顶评论”",
+          "结尾来个大喘气+突然礼貌微笑：“好了，散会，记得吃饭”",
+          "艾特你那个最离谱的朋友：“不用谢，就说是不是你本人”",
+          "直接甩出对比评分卡，问大家：“这波你打几分？10分制”",
+          "假装录忘关，加2秒真实破功笑场当彩蛋"
+        ]
+      },
+      bgms: [
+        "悬疑卡点电音（前3秒拉满压迫感）",
+        "一本正经的《动物世界》史诗管弦乐",
+        "洗脑轻快的鬼畜小调 / 卡哇伊八音盒",
+        "低保真 Lo-fi 慵懒鼓点（带深夜电台感）",
+        "突然消音+灵魂一声“啊？”再接高燃drop"
+      ],
+      tags: {
+        funny: "#抽象日常 #精神状态遥遥领先 #整活 #搞笑反转 #内容过于真实",
+        food: "#深夜放毒 #路边摊美食 #沉浸式干饭 #美食测评 #翻车现场",
+        talk: "#认知提升 #底层逻辑 #抖音干货 #实用技巧 #别滑走",
+        game: "#游戏日常 #下饭操作 #高燃时刻 #宅家生活 #神操作",
+        chaos: "#随机挑战 #今天拍什么 #整活大赛 #抖音创作者 #大脑在颤抖"
+      }
+    };
+
+    const REEL_META = [
+      { key: "hook",  label: "🎬 黄金3秒钩子", color: "#ff5c8a" },
+      { key: "topic", label: "🔥 核心离谱主题", color: "#08d9d6" },
+      { key: "twist", label: "🌀 拍摄约束/反转", color: "#c084fc" },
+      { key: "cta",   label: "💬 结尾互动神句", color: "#ffbe0b" }
+    ];
+
+    // ============== 状态 ==============
+    let currentNiche = "chaos";
+    let locked = [false, false, false, false];
+    let currentResult = ["", "", "", ""];
+    let currentRarity = null;
+    let currentScore = 0;
+    let spinning = false;
+    let soundOn = true;
+    let spinCount = Number(localStorage.getItem("dy_slot_spins") || 0);
+    let ssrCount = Number(localStorage.getItem("dy_slot_ssr") || 0);
+    let savedIdeas = JSON.parse(localStorage.getItem("dy_slot_saved") || "[]");
+    let audioCtx = null;
+
+    // ============== 音效引擎 (Web Audio API) ==============
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTick(freq = 520) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, ctx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.055);
+    }
+
+    function playStopThud(index) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      const base = 170 + index * 32;
+      osc.frequency.setValueAtTime(base, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.17);
+    }
+
+    function playFanfare(tier) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const notes =
+        tier === "UR"  ? [523.25, 659.25, 783.99, 1046.5, 1318.5] :
+        tier === "SSR" ? [523.25, 659.25, 783.99, 1046.5] :
+        tier === "SR"  ? [440, 554.37, 659.25] :
+                         [392, 493.88];
+      notes.forEach((n, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = tier === "UR" ? "sawtooth" : "triangle";
+        const t = ctx.currentTime + i * 0.085;
+        osc.frequency.setValueAtTime(n, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(tier === "UR" ? 0.09 : 0.11, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      });
+    }
+
+    // ============== 彩带烟花粒子 ==============
+    const fxCanvas = document.getElementById("fx-canvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    let particles = [];
+    let rafId = null;
+
+    function resizeCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function burstConfetti(count = 90) {
+      const colors = ["#ff2e63", "#08d9d6", "#ffbe0b", "#9b5de5", "#ffffff", "#4ade80"];
+      const cx = window.innerWidth / 2;
+      const cy = Math.min(window.innerHeight * 0.42, 340);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 11;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * 120,
+          y: cy + (Math.random() - 0.5) * 40,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 4.5,
+          size: 5 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 1,
+          decay: 0.009 + Math.random() * 0.008
+        });
+      }
+      if (!rafId) animateFx();
+    }
+
+    function animateFx() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      particles = particles.filter(p => p.life > 0);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.24;
+        p.vx *= 0.99;
+        p.rot += p.vrot;
+        p.life -= p.decay;
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.max(0, p.life);
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate((p.rot * Math.PI) / 180);
+        fxCtx.fillStyle = p.color;
+        fxCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.6);
+        fxCtx.restore();
+      }
+      if (particles.length > 0) {
+        rafId = requestAnimationFrame(animateFx);
+      } else {
+        rafId = null;
+      }
+    }
+
+    // ============== 辅助函数 ==============
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function getPoolForSlot(slotIdx) {
+      if (slotIdx === 0) {
+        if (currentNiche === "chaos") {
+          return [...POOL.hooks.common, ...POOL.hooks.food, ...POOL.hooks.talk, ...POOL.hooks.game];
+        }
+        return [...POOL.hooks.common, ...(POOL.hooks[currentNiche] || [])];
+      }
+      if (slotIdx === 1) {
+        if (currentNiche === "chaos") {
+          return [...POOL.topics.funny, ...POOL.topics.food, ...POOL.topics.talk, ...POOL.topics.game];
+        }
+        return [...(POOL.topics[currentNiche] || POOL.topics.funny)];
+      }
+      if (slotIdx === 2) return POOL.twists.common;
+      return POOL.ctas.common;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast("✅ 已复制！快去备忘录开拍")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("✅ 已复制！快去备忘录开拍");
+      } catch {
+        showToast("复制失败，请手动选中复制");
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ============== 渲染初始化 ==============
+    const nicheBar = document.getElementById("nicheBar");
+    Object.entries(NICHES).forEach(([key, info]) => {
+      const btn = document.createElement("button");
+      btn.className = "niche-pill" + (key === currentNiche ? " active" : "");
+      btn.textContent = info.label;
+      btn.onclick = () => {
+        if (spinning) return;
+        currentNiche = key;
+        document.querySelectorAll(".niche-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        playTick(680);
+        showToast(`已切换赛道：${info.label}`);
+      };
+      nicheBar.appendChild(btn);
+    });
+
+    const reelsGrid = document.getElementById("reelsGrid");
+    const reelEls = [];
+    const stripEls = [];
+    const lockBtns = [];
+
+    REEL_META.forEach((meta, i) => {
+      const box = document.createElement("div");
+      box.className = "reel-box";
+      box.innerHTML = `
+        <div class="reel-head">
+          <span class="reel-tag" style="color:${meta.color}">${meta.label}</span>
+          <button class="lock-btn" data-idx="${i}">🔓 锁定</button>
+        </div>
+        <div class="reel-window">
+          <div class="reel-strip">
+            <div class="reel-item">准备好了吗？点下方开摇！</div>
+          </div>
+        </div>
+      `;
+      reelsGrid.appendChild(box);
+      const strip = box.querySelector(".reel-strip");
+      const lockBtn = box.querySelector(".lock-btn");
+      lockBtn.onclick = () => {
+        if (spinning || !currentResult[i]) {
+          showToast("先摇一次再锁词条哟~");
+          return;
+        }
+        locked[i] = !locked[i];
+        box.classList.toggle("locked", locked[i]);
+        lockBtn.classList.toggle("locked", locked[i]);
+        lockBtn.textContent = locked[i] ? "🔒 已锁定" : "🔓 锁定";
+        playTick(locked[i] ? 820 : 420);
+      };
+      reelEls.push(box);
+      stripEls.push(strip);
+      lockBtns.push(lockBtn);
+    });
+
+    document.getElementById("spinCount").textContent = spinCount;
+    document.getElementById("ssrCount").textContent = ssrCount;
+    renderSaved();
+
+    // ============== 核心抽奖动画 ==============
+    function rollRarity() {
+      const r = Math.random();
+      if (r < 0.11) return { tier: "UR",  label: "UR · 天选神作！立刻架手机", score: 96 + Math.floor(Math.random() * 4) };
+      if (r < 0.34) return { tier: "SSR", label: "SSR · 爆款预定！网感拉满",  score: 88 + Math.floor(Math.random() * 8) };
+      if (r < 0.64) return { tier: "SR",  label: "SR · 潜力股，冲千赞稳了",   score: 76 + Math.floor(Math.random() * 11) };
+      if (r < 0.88) return { tier: "R",   label: "R · 小有意思，改两句更炸",  score: 62 + Math.floor(Math.random() * 13) };
+      return             { tier: "N",   label: "N · 抽象小品，重在开心",     score: 48 + Math.floor(Math.random() * 13) };
+    }
+
+    function animateReel(idx, finalText, durationMs, onDone) {
+      const strip = stripEls[idx];
+      const pool = getPoolForSlot(idx);
+      const count = 14 + idx * 3;
+      const items = [currentResult[idx] || "🎲 正在疯狂头脑风暴…"];
+      for (let k = 0; k < count - 1; k++) {
+        items.push(pick(pool));
+      }
+      items.push(finalText);
+
+      strip.style.transition = "none";
+      strip.style.transform = "translateY(0%)";
+      strip.innerHTML = items.map(t => `<div class="reel-item">${t}</div>`).join("");
+
+      // Force reflow
+      void strip.offsetHeight;
+
+      const targetIndex = items.length - 1;
+      strip.style.transition = `transform ${durationMs}ms cubic-bezier(0.14, 0.85, 0.24, 1.03)`;
+      strip.style.transform = `translateY(-${targetIndex * 100}%)`;
+
+      setTimeout(() => {
+        // Keep only final item so window resize stays crisp
+        strip.style.transition = "none";
+        strip.innerHTML = `<div class="reel-item">${finalText}</div>`;
+        strip.style.transform = "translateY(0%)";
+        reelEls[idx].classList.remove("stopped-flash");
+        void reelEls[idx].offsetWidth;
+        reelEls[idx].classList.add("stopped-flash");
+        playStopThud(idx);
+        onDone();
+      }, durationMs + 20);
+    }
+
+    function buildScriptText() {
+      if (!currentResult[0]) return "";
+      const bgm = pick(POOL.bgms);
+      const tags = POOL.tags[currentNiche] || POOL.tags.chaos;
+      const titleClean = currentResult[1].length > 18 ? currentResult[1].slice(0, 18) + "…" : currentResult[1];
+      return [
+        `【爆款评级】${currentRarity ? currentRarity.tier : "SR"}（网感预测 ${currentScore} 分）`,
+        `【备选标题】${titleClean}，结果直接给我看傻了！`,
+        ``,
+        `⏱ 0-3秒（钩子拉停留）：`,
+        `   「${currentResult[0]}」`,
+        `⏱ 3-10秒（核心高能画面）：`,
+        `   拍什么：${currentResult[1]}`,
+        `   怎么拍：${currentResult[2]}`,
+        `⏱ 10-15秒（结尾骗互动）：`,
+        `   「${currentResult[3]}」`,
+        ``,
+        `🎵 推荐BGM：${bgm}`,
+        `🏷 推荐标签：${tags}`
+      ].join("\n");
+    }
+
+    function spin() {
+      if (spinning) return;
+      if (locked.every(Boolean)) {
+        showToast("四个框全锁上啦，先解锁至少一个吧~");
+        return;
+      }
+
+      spinning = true;
+      ensureAudio();
+      const spinBtn = document.getElementById("spinBtn");
+      spinBtn.disabled = true;
+      spinBtn.textContent = "🎰 疯狂洗牌中...";
+
+      const badge = document.getElementById("rarityBadge");
+      badge.className = "rarity-badge";
+      badge.textContent = "🔮 算法正在推演爆款概率...";
+
+      // Tick sound loop during spin
+      const tickTimer = setInterval(() => playTick(440 + Math.random() * 260), 95);
+
+      const newResults = [...currentResult];
+      let pending = 0;
+      const durations = [900, 1300, 1700, 2100];
+
+      REEL_META.forEach((_, idx) => {
+        if (locked[idx]) return;
+        pending++;
+        const pool = getPoolForSlot(idx);
+        let choice = pick(pool);
+        if (pool.length > 1) {
+          while (choice === currentResult[idx]) choice = pick(pool);
+        }
+        newResults[idx] = choice;
+        animateReel(idx, choice, durations[idx], () => {
+          pending--;
+          if (pending === 0) {
+            clearInterval(tickTimer);
+            finishSpin(newResults);
+          }
+        });
+      });
+    }
+
+    function finishSpin(newResults) {
+      currentResult = newResults;
+      currentRarity = rollRarity();
+      currentScore = currentRarity.score;
+
+      spinCount++;
+      localStorage.setItem("dy_slot_spins", String(spinCount));
+      document.getElementById("spinCount").textContent = spinCount;
+
+      if (currentRarity.tier === "SSR" || currentRarity.tier === "UR") {
+        ssrCount++;
+        localStorage.setItem("dy_slot_ssr", String(ssrCount));
+        document.getElementById("ssrCount").textContent = ssrCount;
+      }
+
+      const badge = document.getElementById("rarityBadge");
+      badge.className = `rarity-badge rarity-${currentRarity.tier}`;
+      badge.textContent = currentRarity.label;
+      document.getElementById("scoreText").textContent = `${currentScore}分`;
+
+      document.getElementById("scriptPre").textContent = buildScriptText();
+
+      const favBtn = document.getElementById("favBtn");
+      favBtn.classList.remove("fav-on");
+      favBtn.textContent = "☆ 收藏";
+
+      // FX
+      playFanfare(currentRarity.tier);
+      if (currentRarity.tier === "UR") {
+        burstConfetti(160);
+        const card = document.getElementById("machineCard");
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+        setTimeout(() => burstConfetti(90), 280);
+      } else if (currentRarity.tier === "SSR") {
+        burstConfetti(95);
+      } else if (currentRarity.tier === "SR") {
+        burstConfetti(35);
+      }
+
+      const spinBtn = document.getElementById("spinBtn");
+      spinBtn.disabled = false;
+      spinBtn.textContent = "⚡ 不够狠？再来一把！";
+      spinning = false;
+    }
+
+    // ============== 收藏夹 ==============
+    function saveCurrentIdea() {
+      if (!currentResult[0]) {
+        showToast("先摇出一套选题再收藏呀~");
+        return;
+      }
+      const sig = currentResult.join("|");
+      if (savedIdeas.some(item => item.sig === sig)) {
+        showToast("这个组合已经在收藏夹里啦！");
+        return;
+      }
+      savedIdeas.unshift({
+        sig,
+        tier: currentRarity ? currentRarity.tier : "SR",
+        score: currentScore,
+        parts: [...currentResult],
+        script: document.getElementById("scriptPre").textContent
+      });
+      savedIdeas = savedIdeas.slice(0, 12);
+      localStorage.setItem("dy_slot_saved", JSON.stringify(savedIdeas));
+      const favBtn = document.getElementById("favBtn");
+      favBtn.classList.add("fav-on");
+      favBtn.textContent = "★ 已收藏";
+      renderSaved();
+      showToast("⭐ 已收进灵感库！");
+    }
+
+    function renderSaved() {
+      const list = document.getElementById("savedList");
+      document.getElementById("savedCount").textContent = savedIdeas.length;
+      if (savedIdeas.length === 0) {
+        list.innerHTML = `<div class="saved-empty">还没收藏过，抽到离谱又想拍的就点个☆吧</div>`;
+        return;
+      }
+      list.innerHTML = savedIdeas.map((item, idx) => `
+        <div class="saved-item">
+          <div>
+            <span class="mini-meta">[${item.tier}·${item.score}分]</span>
+            ${item.parts[1]} —— ${item.parts[2]}
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="chip-btn" style="padding:4px 9px;font-size:12px;" onclick="copySaved(${idx})">复制</button>
+            <button class="chip-btn" style="padding:4px 9px;font-size:12px;" onclick="delSaved(${idx})">删</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.copySaved = (idx) => copyText(savedIdeas[idx].script);
+    window.delSaved = (idx) => {
+      savedIdeas.splice(idx, 1);
+      localStorage.setItem("dy_slot_saved", JSON.stringify(savedIdeas));
+      renderSaved();
+    };
+
+    // ============== 按钮事件 ==============
+    document.getElementById("spinBtn").onclick = spin;
+    document.getElementById("favBtn").onclick = saveCurrentIdea;
+    document.getElementById("copyScriptBtn").onclick = () => {
+      if (!currentResult[0]) return showToast("还没摇出脚本呢！");
+      copyText(document.getElementById("scriptPre").textContent);
+    };
+    document.getElementById("copyQuickBtn").onclick = () => {
+      if (!currentResult[0]) return showToast("还没摇出脚本呢！");
+      copyText(document.getElementById("scriptPre").textContent);
+    };
+
+    document.getElementById("clearSavedBtn").onclick = () => {
+      if (savedIdeas.length === 0) return;
+      savedIdeas = [];
+      localStorage.setItem("dy_slot_saved", "[]");
+      renderSaved();
+      showToast("已清空收藏夹");
+    };
+
+    document.getElementById("soundBtn").onclick = (e) => {
+      soundOn = !soundOn;
+      e.currentTarget.classList.toggle("active", soundOn);
+      e.currentTarget.textContent = soundOn ? "🔊 音效开" : "🔇 音效关";
+      if (soundOn) playTick(700);
+    };
+
+    function toggleRecordMode(forceOff = false) {
+      const on = forceOff ? false : !document.body.classList.contains("record-mode");
+      document.body.classList.toggle("record-mode", on);
+      if (on) showToast("🎬 已进入 9:16 录屏模式，按空格开摇！");
+    }
+    document.getElementById("recordBtn").onclick = () => toggleRecordMode();
+    document.getElementById("exitRecordBtn").onclick = () => toggleRecordMode(true);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        spin();
+      } else if (e.code === "Escape" && document.body.classList.contains("record-mode")) {
+        toggleRecordMode(true);
+      }
+    });
+  </script>
+</body>
+</html>
